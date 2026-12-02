@@ -5,13 +5,13 @@
   </defs>
   <rect width="820" height="260" rx="14" fill="url(#bg)"/>
   <text x="28" y="35" fill="#f0f6fc" font-family="Arial, sans-serif" font-size="19" font-weight="700">major-ai-skills · daily jsDelivr requests &amp; hits</text>
-  <text x="28" y="59" fill="#8b949e" font-family="Arial, sans-serif" font-size="13">Last 30 days · 36,972 requests · updated 2026-12-01 02:00 UTC</text>
+  <text x="28" y="59" fill="#8b949e" font-family="Arial, sans-serif" font-size="13">Last 30 days · 35,929 requests · updated 2026-12-02 10:51 UTC</text>
   <line x1="52" y1="76" x2="52" y2="204" stroke="#30363d"/>
   <line x1="52" y1="204" x2="790" y2="204" stroke="#30363d"/>
-  <polygon points="52,204 52.0,92.4 77.4,173.4 102.9,161.2 128.3,140.4 153.8,85.9 179.2,171.5 204.7,152.1 230.1,76.0 255.6,187.6 281.0,168.5 306.5,141.9 331.9,137.3 357.4,120.0 382.8,197.4 408.3,195.7 433.7,195.9 459.2,193.0 484.6,166.6 510.1,195.5 535.5,164.8 561.0,167.9 586.4,86.1 611.9,181.3 637.3,195.6 662.8,188.9 688.2,122.4 713.7,191.2 739.1,189.3 764.6,172.7 790.0,160.5 790,204" fill="url(#fill-jsdelivr)"/><polyline points="52.0,92.4 77.4,173.4 102.9,161.2 128.3,140.4 153.8,85.9 179.2,171.5 204.7,152.1 230.1,76.0 255.6,187.6 281.0,168.5 306.5,141.9 331.9,137.3 357.4,120.0 382.8,197.4 408.3,195.7 433.7,195.9 459.2,193.0 484.6,166.6 510.1,195.5 535.5,164.8 561.0,167.9 586.4,86.1 611.9,181.3 637.3,195.6 662.8,188.9 688.2,122.4 713.7,191.2 739.1,189.3 764.6,172.7 790.0,160.5" fill="none" stroke="#e84d3d" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="52,204 52.0,173.4 77.4,161.2 102.9,140.4 128.3,85.9 153.8,171.5 179.2,152.1 204.7,76.0 230.1,187.6 255.6,168.5 281.0,141.9 306.5,137.3 331.9,120.0 357.4,197.4 382.8,195.7 408.3,195.9 433.7,193.0 459.2,166.6 484.6,195.5 510.1,164.8 535.5,167.9 561.0,86.1 586.4,181.3 611.9,195.6 637.3,188.9 662.8,122.4 688.2,191.2 713.7,189.3 739.1,172.7 764.6,160.5 790.0,130.4 790,204" fill="url(#fill-jsdelivr)"/><polyline points="52.0,173.4 77.4,161.2 102.9,140.4 128.3,85.9 153.8,171.5 179.2,152.1 204.7,76.0 230.1,187.6 255.6,168.5 281.0,141.9 306.5,137.3 331.9,120.0 357.4,197.4 382.8,195.7 408.3,195.9 433.7,193.0 459.2,166.6 484.6,195.5 510.1,164.8 535.5,167.9 561.0,86.1 586.4,181.3 611.9,195.6 637.3,188.9 662.8,122.4 688.2,191.2 713.7,189.3 739.1,172.7 764.6,160.5 790.0,130.4" fill="none" stroke="#e84d3d" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
   <text x="16" y="81" fill="#8b949e" font-family="Arial, sans-serif" font-size="11">3514</text>
   <text x="35" y="208" fill="#8b949e" font-family="Arial, sans-serif" font-size="11">0</text>
-  <text x="52" y="230" fill="#8b949e" font-family="Arial, sans-serif" font-size="11">2026-10-31</text>
-  <text x="790" y="230" fill="#8b949e" text-anchor="end" font-family="Arial, sans-serif" font-size="11">2026-11-29</text>
+  <text x="52" y="230" fill="#8b949e" font-family="Arial, sans-serif" font-size="11">2026-11-01</text>
+  <text x="790" y="230" fill="#8b949e" text-anchor="end" font-family="Arial, sans-serif" font-size="11">2026-11-30</text>
   
 </svg>
