@@ -181,6 +181,14 @@ A flat `SKILL.md` skill library with stable IDs, an index, and a host-aware inst
 
 ### Where to get Major AI Skills
 
+The npm installer requires Node.js 18 or newer. To preview where the 2.6.0 installer would place the FFmpeg and Blender skills for Codex, run:
+
+```bash
+npx --yes major-ai-skills@2.6.0 --codex --skills ffmpeg,blender --dry-run
+```
+
+For a different agent, use its host flag. Remove `--dry-run` to install the selected skills. The package supplies the agent instructions. Install the applications you plan to use separately.
+
 Find a relevant skill with [task-based discovery](docs/users/agent-discovery.md):
 ```bash
 npx major-ai-skills@latest --search "JSON schema business rules" --json --limit 3

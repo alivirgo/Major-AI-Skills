@@ -64,16 +64,11 @@ npx major-ai-skills --cursor|--claude|--codex|--gemini|--antigravity --skills <i
 - [ ] Official Claude directory submission
 - [ ] Awesome-list PRs once stars/installs exist
 
-## Re-publish commands (maintainers)
+## Publish a release to npm
 
-```bash
-# npmjs
-npm publish --access public
+1. Update the package and lockfile versions, changelog, and release notes. Run `npm run validate`, `npm run index:check`, `npm run marketplaces:check`, and `npm test`.
+2. Inspect the archive from `npm pack`. Push the release commit and create a GitHub draft targeting that commit. Attach the archive and check that the draft tag matches the package version.
+3. Publish the GitHub release to start the `Publish npm Package` workflow. It runs the release checks again and authenticates through [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/). The trusted publisher for `major-ai-skills` must allow `npm publish` from `alivirgo/Major-AI-Skills` using `publish-npm.yml`.
+4. After the workflow succeeds, run `npm view major-ai-skills dist-tags.latest` and `npx --yes major-ai-skills@latest --search ffmpeg --json --limit 1` to verify the public version and installer.
 
-# GitHub Packages (scoped mirror)
-node tools/scripts/publish-github-packages.js
-
-# Release tarball
-npm pack
-gh release upload vX.Y.Z major-ai-skills-X.Y.Z.tgz --clobber
-```
+The GitHub Packages mirror is separate. Maintainers update it with `node tools/scripts/publish-github-packages.js`.
