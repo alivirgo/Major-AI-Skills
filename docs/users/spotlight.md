@@ -23,7 +23,7 @@ CLI installs below default to the current project and prompt for agent selection
 
 **Make a browser-ready video**
 
-Transcode and compress video with FFmpeg, inspect streams with ffprobe, build filtergraphs and HLS outputs, and diagnose codec or hardware-encoder failures.
+Inspect media with ffprobe and use FFmpeg to select streams, transcode, trim, normalize audio, and verify deliverables.
 
 Video editors and developers preparing clips for web delivery.
 
@@ -149,7 +149,7 @@ This checks a deterministic local fixture in Chromium. It is not a payment integ
 
 **Render a repeatable product scene**
 
-Automate Blender scenes with the bpy Python API, build Geometry Nodes workflows, configure Cycles or EEVEE renders, and troubleshoot headless batch jobs.
+Build or repair Blender scenes and Geometry Nodes, automate renders with bpy and the Blender CLI, and validate glTF, FBX, USD, or Alembic exports.
 
 Technical artists building repeatable Blender scene and rendering workflows.
 
@@ -231,7 +231,7 @@ Guided workflow only. Requires execution in Figma; the portable suite does not e
 
 **Audit a part before batch export**
 
-Automate SOLIDWORKS parts and assemblies with COM, Python, and VBA; inspect FeatureManager rebuild errors, configure mates, and batch-export CAD files.
+Troubleshoot SOLIDWORKS parts, assemblies, and drawings, or automate configuration-specific exports, custom properties, and mass reports with VBA or Windows COM.
 
 Mechanical designers preparing a repeatable CAD export with rebuild checks.
 

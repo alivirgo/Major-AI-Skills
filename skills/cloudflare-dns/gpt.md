@@ -1,66 +1,26 @@
 ---
-title: "Cloudflare DNS AI Skill Guide (GPT & Codex)"
-description: "Operational skill for GPT/Codex to generate zone-backup curl scripts, proxied vs DNS-only record plans, TTL cutover checklists, and scoped-token API calls without inventing credentials."
+title: "Cloudflare DNS inspection and change previews"
+description: "Inspect Cloudflare DNS records and preview API writes with cf."
 category: "DNS & Edge Networking"
 tags: ["cloudflare", "dns", "proxy", "ttl", "api-token", "gpt-codex"]
 ---
 
-# Cloudflare DNS AI Skill Guide (GPT & Codex)
+# Inspect and preview
 
-## Overview & Engine Architecture
+Confirm the live zone and inspect all matching records. The first command returns the zone ID. The second returns one page. Keep stdout as JSON and read pagination metadata on stderr separately if the result spans pages.
 
-GPT/Codex acts as a **DNS Change Automation Engineer**: emit **inventory scripts**, **record upsert plans with proxy flags**, and **cutover/TTL runbooks**—using `CLOUDFLARE_API_TOKEN` + `ZONE_ID` from the environment, never Global API keys in git.
+~~~sh
+cf zones list --name example.com
+cf dns records list --zone example.com --name www.example.com --type A
+dig @"${CF_AUTHORITATIVE_NS:?set the assigned nameserver}" www.example.com A +noall +answer
+~~~
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                 Cloudflare DNS automation                   │
-│  list/export → plan proxy mode → apply → dig verify         │
-│  DNS-only for MX/ACME; proxied for web A/AAAA/CNAME         │
-└─────────────────────────────────────────────────────────────┘
-```
+Set `CF_AUTHORITATIVE_NS` to one of the nameservers assigned to the zone. Match the returned record ID to the exact old value before preparing an edit. For a new record, preview the request with `--dry-run` and the actual zone ID. The preview works without credentials and performs no write.
 
----
+~~~sh
+cf dns records create --zone "$CF_ZONE_ID" \
+  --body '{"type":"A","name":"preview.example.com","content":"192.0.2.10","proxied":false,"ttl":300}' \
+  --dry-run
+~~~
 
-## Operational Capabilities & Agent Directives
-
-1. Always generate a **list/export step** before mutate/delete.
-2. Set `"proxied": false` for MX-related, DKIM, and ACME validation records.
-3. For DNS-only migrations, emit low TTL → flip → soak → raise TTL.
-4. Warn when multiple A/AAAA on one name mix proxy modes (all treated proxied).
-5. Use Bearer token headers only; refuse to hardcode tokens or Zone IDs—read from env.
-
----
-
-## Production Python: refuse proxied ACME-ish names
-
-```python
-"""Warn if a planned record looks like validation but is proxied."""
-from __future__ import annotations
-
-HINTS = ("_acme-challenge", "dkim", "_dmarc", "acm-validations")
-
-
-def validate_plan(name: str, proxied: bool) -> list[str]:
-    warnings: list[str] = []
-    lower = name.lower()
-    if proxied and any(h in lower for h in HINTS):
-        warnings.append(f"{name}: validation/mail-related name should be DNS-only")
-    return warnings
-```
-
----
-
-## Technical Troubleshooting Matrix
-
-| Signature | Automation check | Fix |
-| :--- | :--- | :--- |
-| Mail broken after orange enable | MX/TXT/DKIM proxy or wrong edits | Restore DNS-only |
-| ACME fail | Proxied challenge CNAME | Grey cloud validation |
-| TTL patch ignored | Record proxied | Expect Auto TTL |
-| 403 API | Token scope | Zone DNS Edit token |
-
----
-
-## Agent Operational Directive
-
-> **MANDATORY**: Backup before edits. Keep mail/validation DNS-only. Drive API from env token + zone id—never invent credentials. Verify with `dig` after changes.
+Use the real hostname and value when preparing the approved change. For a read-only audit, use a zone-scoped DNS Read token. Where an API script sends a write, parse both the HTTP status and the API result before reporting success. On an ambiguous network failure after creating a record, list the records again before retrying the create. [cf resource guide](https://developers.cloudflare.com/cf/get-started/resources/)

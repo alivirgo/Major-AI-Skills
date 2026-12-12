@@ -1,56 +1,21 @@
 ---
-title: "Adobe Premiere Pro NLE Automation AI Skill Guide (Gemini)"
-description: "Operational skill for Gemini to diagnose Premiere timelines, offline media, Lumetri scopes, and AME queues from screenshots and panel text."
+title: "Premiere timeline and export diagnostics"
+description: "Diagnose offline media, incorrect marker positions, color shifts, and export failures in Adobe Premiere 27."
 category: "Professional NLE Automation"
-tags: ["premiere-pro", "gemini", "lumetri", "media-offline", "ame"]
+tags: ["premiere-pro", "color-management", "media-offline", "ame"]
 ---
 
-# Adobe Premiere Pro NLE Automation AI Skill Guide (Gemini)
+# Premiere timeline and export diagnostics
 
-## Overview & Engine Architecture
+Match the sequence and timecode in every screenshot before comparing the monitor, scopes, and exported file. Ask for the smallest missing piece of evidence, such as the first AME error or one clip's original and proxy paths.
 
-Gemini acts as an **Editorial QA / Diagnostics Specialist**: read **multimodal evidence**—timeline screenshots, Project panel offline icons, Lumetri scopes, AME queue errors—and separate **media path**, **sequence settings**, **cache**, and **export preset** failures.
+| Symptom | What to inspect |
+| --- | --- |
+| Red Media Offline frame | Identify the Project panel item and check its original path, drive or share availability, and proxy state. Relink one take and scrub it before applying the relink to other clips. |
+| Markers drift farther apart as the cut plays | Compare frame positions near both ends. Check source versus sequence timing and fractional rates such as 23.976 versus 24. A constant offset is more likely a different start timecode or an In-point reference. |
+| Export looks different from the timeline | Compare the same frame in a color-managed viewer. In Premiere 27, inspect input interpretation, working and output spaces in Color Management and check the export's assigned color space. Confirm what the viewer does with the file's tags before changing the grade. |
+| AME fails at a repeatable frame | Capture the first error and render a short range around that time. On a duplicate, isolate the source clip, effect, graphic, or Dynamic Link comp that overlaps the failure. |
+| AME fails before writing video | Check whether the destination is writable and has space. Compare the preset's container and codec with the selected export settings, and verify that Media Encoder can read the source. |
+| Playback stutters but export looks clean | Compare proxy state and decoding load on one known slow clip. Check storage throughput and cache location before clearing cache or transcoding media. |
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                 Multimodal Premiere triage                    │
-│  Timeline: red media / wrong rate / marker drift              │
-│  Project: offline clip icons vs Productions root              │
-│  Scopes: legal-range clip vs intentional look                 │
-│  AME: preset mismatch / codec reject / disk full              │
-└─────────────────────────────────────────────────────────────┘
-```
-
----
-
-## Operational Capabilities & Agent Directives
-
-1. **Offline media**: Media Linker / question-mark icons → ask for original volume path vs Project Manager collect path.
-2. **Sequence mismatch**: Interpreting “interpret footage” warnings — flag mixed 23.976/29.97 before blaming Relink.
-3. **Scopes**: Waveform crushing at 0/100 IRE on SDR deliverables → check Lumetri Output / Broadcast Safe vs creative grade.
-4. **AME queue**: Red failed jobs → request preset name, source pixel format, and free disk on destination.
-5. **Never ask users to paste Adobe passwords** or Team Project invite tokens into chat.
-
----
-
-## Diagnostic playbook
-
-| User shows | Likely stage | Next evidence |
-| :--- | :--- | :--- |
-| Red clips in Project | Path / volume offline | Screenshot of Relink dialog + drive letter/UNC |
-| Markers early/late vs script | Timebase vs seconds | Sequence settings panel (rate + display format) |
-| AME job failed instantly | Preset/container mismatch | AME error text + `.epr` name |
-| Stutter on scrub | Cache / proxy | Media Cache prefs + proxy enable state |
-| Dynamic Link “needs render” | AE/Premiere desync | Purge cache; refresh Link |
-
----
-
-## Agent Operational Directive
-
-> **MANDATORY**: Diagnose from offline icons, sequence settings, and AME error text before rewriting scripts. Distinguish media-path failures from export-preset failures. Never solicit Adobe credentials.
----
-
-## Source anchors
-
-- [Premiere UXP](https://developer.adobe.com/premiere-pro/uxp/)
-- Studio Media Cache / Relink workflows (Adobe Help)
+For Dynamic Link issues, check that the After Effects project and composition open under the installed builds and that all fonts, plugins, and footage resolve. If the workflow permits Render and Replace, preserve a way to return to the editable comp. Report the observed symptom and the check that distinguished the cause.

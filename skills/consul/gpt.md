@@ -1,65 +1,34 @@
 ---
-title: "HashiCorp Consul AI Skill Guide (GPT & Codex)"
-description: "Operational skill for GPT/Codex to generate Consul service definitions, ACL-safe registration scripts, KV config layouts, and raft/health CI gates."
+title: "Consul passing-only discovery"
+description: "Exercise service registration and passing-only discovery against Consul 2.1.1."
 category: "Service Discovery & Mesh"
 tags: ["consul", "acl", "health-checks", "service-discovery", "gpt-codex", "connect"]
 ---
 
-# HashiCorp Consul AI Skill Guide (GPT & Codex)
+# Verify passing-only discovery
 
-## Overview & Engine Architecture
+Use a disposable local Consul agent. Save this as `fixture.hcl`. The TTL check starts critical and becomes passing when updated. A real TTL check needs updates from the component responsible for the health signal.
 
-GPT/Codex acts as a **Service Discovery Automation Engineer**: emit **service JSON/HCL**, **check definitions**, **intention allowlists**, and **ops gates**—never bootstrap tokens or gossip keys as literals.
+~~~hcl
+service {
+  id      = "skill-demo-1"
+  name    = "skill-demo"
+  address = "127.0.0.1"
+  port    = 8080
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                 Consul automation                           │
-│  service+check register → health -passing gate              │
-│  KV config paths (no secrets) → intention allow rules       │
-│  CI: raft peers == expected odd count                       │
-└─────────────────────────────────────────────────────────────┘
-```
+  check {
+    id   = "skill-demo-ttl"
+    name = "Fixture TTL"
+    ttl  = "5m"
+  }
+}
+~~~
 
----
+~~~sh
+consul services register fixture.hcl
+curl -fsS 'http://127.0.0.1:8500/v1/health/service/skill-demo?passing=true'
+curl -fsS -X PUT 'http://127.0.0.1:8500/v1/agent/check/pass/skill-demo-ttl'
+curl -fsS 'http://127.0.0.1:8500/v1/health/service/skill-demo?passing=true'
+~~~
 
-## Operational Capabilities & Agent Directives
-
-1. Always attach an HTTP/TCP/gRPC check with interval/timeout to service definitions.
-2. Include `deregister_critical_service_after` on ephemeral compute (Nomad/K8s tasks).
-3. Emit KV paths under `apps/<svc>/…` for config; comment “secrets → Vault”.
-4. Generate intention `allow` pairs explicitly under default-deny mesh.
-5. Never print `consul acl bootstrap` SecretID into repo files—document offline storage only.
-
----
-
-## Production bash: passing-only discovery gate
-
-```bash
-#!/usr/bin/env bash
-set -euo pipefail
-SERVICE="${1:?service name}"
-out="$(consul health service "$SERVICE" -passing -format=json)"
-count="$(echo "$out" | jq 'length')"
-if [[ "$count" -lt 1 ]]; then
-  echo "no passing instances for $SERVICE"
-  consul health service "$SERVICE"
-  exit 1
-fi
-echo "$SERVICE passing=$count"
-```
-
----
-
-## Technical Troubleshooting Matrix
-
-| Signature | Automation check | Fix |
-| :--- | :--- | :--- |
-| Gate count 0 | check URL/port | Fix health endpoint |
-| Raft peers even/1 | peer list script | Restore 3/5 voters |
-| 403 on KV | ACL policy test | Least-privilege key prefix |
-
----
-
-## Agent Operational Directive
-
-> **MANDATORY**: Generate checks with every service, ACL-safe workflows, and KV-without-secrets layouts. Never emit Consul token or gossip key literals.
+The first result should be an empty array once catalog registration is visible. The second should contain service ID `skill-demo-1` after the health update reaches the catalog. Allow a short bounded wait for agent-to-catalog propagation. When loading definitions from the agent's config directory, run `consul validate` against the complete agent configuration. In production, pass the caller's authorized ACL token through its supported configuration and inspect the response headers for ACL filtering. [Consul health API](https://developer.hashicorp.com/consul/api-docs/health)

@@ -1,49 +1,21 @@
 ---
-title: "Azure CLI (az) AI Skill Guide (Gemini)"
-description: "Operational skill for Gemini to diagnose az subscription, RBAC, and managed-identity failures from CLI errors, account JSON, and Portal screenshots."
+title: "Azure CLI error triage"
+description: "Use Azure CLI errors and portal evidence to identify the failed identity, scope, or service endpoint."
 category: "Cloud CLI & Identity"
-tags: ["azure-cli", "gemini", "diagnostics", "rbac", "subscription", "managed-identity"]
+tags: ["azure-cli", "diagnostics", "rbac", "subscription", "managed-identity"]
 ---
 
-# Azure CLI (az) AI Skill Guide (Gemini)
+# Azure CLI error triage
 
-## Overview & Engine Architecture
+Start with the failing command group, error code, time, and request or correlation ID. From a portal capture, compare the tenant, subscription, resource ID, and slot or cluster name against the CLI session. Confirm who ran the failing command. The portal user, CI principal, and app or kubelet identity may each have different permissions.
 
-Gemini acts as an **Azure CLI Diagnostics Specialist**: read **`az` errors, `az account show` JSON, role assignment outputs, and Portal screenshots** to separate **wrong subscription**, **stale account cache**, **RBAC lag**, and **MI with zero roles**.
+| Signal | Next check |
+| --- | --- |
+| `SubscriptionNotFound` or subscription absent from the list | Check the active cloud, tenant used for login, subscription state, and whether the caller has any access at the needed scope. Refresh the account list if access changed. Avoid clearing the shared CLI profile as a first step. |
+| `ResourceNotFound` | Compare the full ARM ID and the operation's subscription. Check for a deployment slot or child resource missing from the CLI path. |
+| `PrincipalNotFound` on a new assignment | Confirm the tenant-local object ID, then check the principal type. A recently created principal can take time to replicate. |
+| `AuthorizationFailed` on role assignment | Read the denied action and exact scope. The assignee's directory lookup and the caller's permission to create an assignment are separate checks. |
+| ARM read succeeds but Blob or Key Vault returns 403 | Identify the data-plane identity, role or access policy, and network rules. Check the service's detailed error code before attributing the failure to RBAC. |
+| AKS credential download succeeds but `kubectl` fails | Check the selected kubeconfig and exec plugin. Then distinguish API reachability, an authentication failure, and a Kubernetes authorization denial. |
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                 Azure CLI multimodal triage                 │
-│  NotFound / sub missing → account list + tenant             │
-│  Insufficient privileges → assignee-object-id path          │
-│  MI null SubscriptionId → missing role at scope             │
-└─────────────────────────────────────────────────────────────┘
-```
-
----
-
-## Operational Capabilities & Agent Directives
-
-1. **Subscription doesn’t exist** → check RBAC on sub + `az account clear` / re-login before blaming typos.
-2. **NotFound with Portal evidence** → wrong subscription/RG first.
-3. **Role assignment failures from SP** → recommend `--assignee-object-id`.
-4. **Still 401 after grant** → cite ARM propagation delay; ask for wait/retry evidence.
-5. **Never request** client secrets or Key Vault secret values in chat.
-
----
-
-## Diagnostic playbook
-
-| User shows | Likely cause | Next evidence |
-| :--- | :--- | :--- |
-| Sub doesn’t exist (SP/CI) | No RBAC on subscription | Role assignments on sub; account list |
-| Resource NotFound | Wrong account context | `az account show` vs Portal sub |
-| Insufficient privileges creating role | Entra directory read | Object ID path |
-| Automation MI fails | Zero roles on identity | Role assignments for MI principal |
-| Works in Portal, fails in `az` | Defaults / extension skew | `az version`; explicit `-g` / `--subscription` |
-
----
-
-## Agent Operational Directive
-
-> **MANDATORY**: Diagnose subscription and RBAC before recreating resources. Prefer MI/OIDC over secrets. Never ask users to paste client secrets or Key Vault values into chat.
+After a recent permission grant, confirm the principal, role, and scope and retest the same operation with bounded retries. Acquire a fresh token when the login or token is stale. Managed identity infrastructure caches tokens, so restarting a shell may have no effect. For escalation, preserve the request ID, timestamp, and error code and redact headers, tokens, secrets, and configuration contents. [Azure RBAC troubleshooting](https://learn.microsoft.com/en-us/azure/role-based-access-control/troubleshooting)

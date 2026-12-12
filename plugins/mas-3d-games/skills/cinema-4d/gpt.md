@@ -1,111 +1,75 @@
 ---
-title: "Maxon Cinema 4D AI Skill Guide (GPT & Codex)"
-description: "Operational skill for GPT/Codex to author c4dpy batch scripts, Commandline farm wrappers, MoGraph setup generators, and Redshift preflight validators with build pinning and zero invented credentials."
-category: "3D Motion Graphics & Visual Effects"
-tags: ["cinema-4d", "c4dpy", "mograph", "redshift", "commandline", "gpt-codex", "ci-render"]
+title: "Cinema 4D asset checks and command-line rendering"
+description: "Check a Cinema 4D 2027 scene for unresolved assets with c4dpy, then render a sample frame with Commandline."
+category: "3D / Cinema 4D Automation"
+tags: ["cinema-4d", "c4dpy", "python-sdk", "commandline", "redshift"]
 ---
 
-# Maxon Cinema 4D AI Skill Guide (GPT & Codex)
+# Cinema 4D asset checks and command-line rendering
 
-## Overview & Engine Architecture
+## Check saved scene dependencies
 
-GPT/Codex acts as a **C4D Pipeline TD**: emit **parameterized `c4dpy` modules**, **Commandline wrappers**, **MoGraph scaffolding scripts**, and **preflight validators** (missing textures, camera present, Redshift renderer assigned). Never assume a GUI Script Manager context.
+Save this as `check_assets.py` and run it with the `c4dpy` shipped with the licensed Cinema 4D installation. This example checks one scene per process without saving it or opening relink dialogs. Cinema 4D resolves the reported assets, including node references. A filesystem check alone would miss asset database URLs.
 
+```cmd
+set "C4D_PREFLIGHT_SCENE=D:\Jobs\shot.c4d"
+c4dpy.exe check_assets.py
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                 C4D automation stack                        │
-│  c4dpy job.py → LoadDocument → mutate OM → Save/Export      │
-│  Commandline -render -frame -oimage (farm)                  │
-│  CI: version print + exit 1 on LoadDocument failure         │
-└─────────────────────────────────────────────────────────────┘
-```
-
----
-
-## Operational Capabilities & Agent Directives
-
-1. **Scaffold argparse-style argv** after the script path: scene, frames, output dir, camera name.
-2. **Idempotent MoGraph**: find Cloner/Effector by name before `InsertObject`.
-3. **Always `KillDocument`** in `finally` / after export.
-4. **Farm wrapper**: print C4D version first; require absolute paths passed by the scheduler—do not hardcode machine-local drives unless the user provided them.
-5. **Redshift gate**: script that lists texture paths and fails if any `os.path.exists` is false.
-6. **No secrets**: refuse to invent Maxon license servers, Team Render passwords, or registry tweaks—ask for existing ops docs.
-
----
-
-## Production Python: missing-texture preflight
 
 ```python
-"""Fail CI if any Bitmap shader path is missing on disk.
-Run: c4dpy preflight_textures.py scene.c4d
-"""
-from __future__ import annotations
-
+import json
 import os
-import sys
+from pathlib import Path
 
 import c4d
 from c4d import documents
 
 
-def iter_bitmaps(doc: c4d.documents.BaseDocument):
-    mat = doc.GetFirstMaterial()
-    while mat:
-        # Walk shader tree lightly — extend for studio shader conventions
-        shader = mat[c4d.MATERIAL_COLOR_SHADER]
-        if shader and shader.CheckType(c4d.Xbitmap):
-            yield mat.GetName(), shader[c4d.BITMAPSHADER_FILENAME]
-        mat = mat.GetNext()
+def main():
+    value = os.environ.get("C4D_PREFLIGHT_SCENE")
+    if not value:
+        raise SystemExit("Set C4D_PREFLIGHT_SCENE to the saved scene path.")
 
+    scene = Path(value).resolve()
+    if scene.suffix.lower() != ".c4d" or not scene.is_file():
+        raise SystemExit(f"Expected an existing .c4d scene: {scene}")
 
-def main(scene_path: str) -> None:
-    doc = documents.LoadDocument(scene_path, c4d.SCENEFILTER_MATERIALS)
-    if doc is None:
-        print("C4D_PIPELINE_FAIL load", scene_path, file=sys.stderr)
-        sys.exit(1)
-    missing = []
-    for mat_name, path in iter_bitmaps(doc):
-        if path and not os.path.isfile(path):
-            missing.append(f"{mat_name}: {path}")
-    documents.KillDocument(doc)
-    if missing:
-        print("\n".join(missing))
-        sys.exit(1)
-    print("texture preflight OK")
+    load_flags = c4d.SCENEFILTER_OBJECTS | c4d.SCENEFILTER_MATERIALS
+    document = documents.LoadDocument(str(scene), load_flags)
+    if document is None:
+        raise SystemExit(f"Cinema 4D could not load {scene}")
+
+    assets = []
+    asset_flags = c4d.ASSETDATA_FLAG_COLLECT_NODES_ASSETS | c4d.ASSETDATA_FLAG_NODOCUMENT
+    result = documents.GetAllAssetsNew(document, False, "", asset_flags, assets)
+    if result not in (c4d.GETALLASSETSRESULT_OK, c4d.GETALLASSETSRESULT_MISSING):
+        raise SystemExit(f"Asset collection failed for {scene} (result {result})")
+
+    missing = [
+        {"file": asset["filename"], "name": asset["assetname"]}
+        for asset in assets if not asset["exists"]
+    ]
+    print(json.dumps({
+        "scene": str(scene),
+        "cinema_4d_version": c4d.GetC4DVersion(),
+        "assets_reported": len(assets),
+        "missing_assets": missing,
+    }))
+    return int(bool(missing) or result == c4d.GETALLASSETSRESULT_MISSING)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "")
+    raise SystemExit(main())
 ```
 
----
+Run under the same account and mounts as the render worker. A clean report means the dependencies returned by the SDK resolved. Check time-varying caches, sequence textures, custom plugins, and renderer-specific dependencies with a worker render as well. Review paths before sharing the report outside the production team. [Standalone interpreter](https://developers.maxon.net/docs/py/2027_0_0/manuals/manual_standalone_interpreter.html) · [Document and asset API](https://developers.maxon.net/docs/py/2027_0_0/modules/c4d.documents/index.html#c4d.documents.GetAllAssetsNew)
 
-## Technical Troubleshooting Matrix
+## Render a sample frame
 
-| CI/farm signature | Automation check | Script fix |
-| :--- | :--- | :--- |
-| Exit 0 but empty frames | No assert on camera / renderer | Fail if `doc.GetActiveBaseDraw()` camera null |
-| Texture pink / black on node | Relative path not remapped | Collect assets; rebase paths before submit |
-| MoGraph duplicate each re-run | Create without name lookup | `doc.SearchObject("Cloner_Hero")` first |
-| USD plugin ID wrong | Hardcoded ID from old build | Resolve via `plugins.FindPlugin` |
+From the Cinema 4D installation directory on Windows, render one frame into a fresh output directory. Replace `Delivery` with the exact Take name and set the frame to one that exercises the effect or cache being checked.
 
----
+```cmd
+Commandline.exe -render "D:\Jobs\shot.c4d" -take "Delivery" -frame 48 -oimage "D:\Checks\shot48\beauty"
+```
 
-## Best Practices
-
-1. Emit `.bat`/`.sh` wrappers that take `$SCENE` `$START` `$END` `$OUT` from the farm.
-2. Prefer EXR multi-pass configs checked into the repo as a Take preset—not one-off UI clicks.
-3. Unit-test Python with small fixture `.c4d` under `tests/fixtures/` (no client IP).
-
----
-
-## Limitations
-
-- Classic OM ≠ Scene Nodes; generate the API family the shot actually uses.
-- Headless Redshift still needs a licensed GPU worker—scripting cannot bypass licensing.
-
----
-
-## Agent Operational Directive
-
-> **MANDATORY**: Generate headless-safe `c4dpy` with non-zero exits and document cleanup. Pin builds. Never invent license or credential values. Prefer preflight (textures, camera, paths) before Commandline submit.
+Configure the beauty and required AOVs in the scene first. `-oimage` overrides the beauty destination, with frame numbering handled by Cinema 4D. Use `-omultipass` when overriding the Cinema 4D Multi-Pass destination. Check Redshift's direct output paths separately. Inspect the render log and the new files before splitting a sequence across workers. [Cinema 4D command-line reference](https://help.maxon.net/c4d/en-us/Content/html/52193.html)

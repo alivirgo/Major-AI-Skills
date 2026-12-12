@@ -2,13 +2,11 @@
 
 # ⚡ Major AI Skills ⚡
 
-### 🌟 412+ Production-Grade AI Agent Playbooks (`SKILL.md`) for Autonomous Coding Agents 🌟
+### Installable AI agent skills for professional software
 
-[![Typing SVG](https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=19&pause=1000&color=58A6FF&center=true&vCenter=true&width=700&lines=412%2B+Installable+AI+Agent+Skills;Zero-Latency+Workflows+%7C+Token-Efficient+Playbooks;Claude+Code+%C2%B7+Cursor+%C2%B7+Codex+%C2%B7+Gemini+%C2%B7+Antigravity;Instant+Global+CDN+via+jsDelivr+%26+npm+Package)](https://github.com/alivirgo/Major-AI-Skills)
+Major AI Skills is an open-source library of **412 `SKILL.md` playbooks** for Claude Code, Cursor, Codex CLI, Gemini CLI, and Antigravity. Install the skills you need for tasks such as checking a CAD export, rendering a video, previewing an infrastructure change, or verifying a model server.
 
-> **Installable GitHub library of agentic skills / AI agent skills (`SKILL.md` playbooks) for Claude Code, Cursor, Codex CLI, Gemini CLI, Antigravity, and more - focused on professional apps, token efficiency, and practical prompting habits.**
-
-**Current release: [V2.5.0](https://github.com/alivirgo/Major-AI-Skills/releases/latest) · 412 Canonical Skills · Zero-Config Agent Discovery**
+[Browse the catalog](CATALOG.md) · [See what changed in 2.6.0](docs/users/application-workflows.md) · [Latest published release](https://github.com/alivirgo/Major-AI-Skills/releases/latest)
 
 ---
 
@@ -85,6 +83,15 @@ Pick a concrete task, inspect its instructions, and install only that skill. Eac
 [Run the reference examples](examples/spotlight/README.md) | [Verification record](examples/spotlight/VERIFICATION.md) | [All skills and install commands](CATALOG.md)
 
 <!-- spotlight:end -->
+
+## Updated application skills
+
+- **CAD and research imaging.** Check SOLIDWORKS STEP exports, inspect assembly load state in Siemens Designcenter (NX) or CATIA, and verify volume and mask alignment in 3D Slicer.
+- **Video, 3D, and audio.** Check Blender and Cinema 4D renders before sending them to a worker, validate Premiere Pro chapter markers, set After Effects title timing, render parameterized Remotion videos, inspect FFmpeg output, and trace Ableton Live routing.
+- **Cloud and APIs.** Preview Azure deployments and Cloudflare DNS changes, test that an Ansible playbook converges on a second run, verify Consul health-based discovery, and run Postman assertions in CI.
+- **Search, analytics, and inference.** Test Elasticsearch mappings through an alias, measure ClickHouse pruning, check Hugging Face chat templates, and verify vLLM health and model routing before sending traffic.
+
+[Read the 20 workflows, version references, and verification details](docs/users/application-workflows.md).
 
 ---
 
@@ -185,7 +192,7 @@ npx major-ai-skills@latest --search "JSON schema business rules" --json --limit 
 | **npm** (primary) | `npx major-ai-skills --<host> --skills <ids>` | Direct interactive/scripted CLI installer · [npmjs.com/package/major-ai-skills](https://www.npmjs.com/package/major-ai-skills) |
 | **jsDelivr CDN** | `https://cdn.jsdelivr.net/npm/major-ai-skills@latest/` | Instant global CDN mirror & raw skill access · [jsdelivr.com/package/npm/major-ai-skills](https://www.jsdelivr.com/package/npm/major-ai-skills) |
 | **GitHub Packages** | `@alivirgo/major-ai-skills` | Scoped package [`@alivirgo/major-ai-skills`](https://github.com/alivirgo/Major-AI-Skills/pkgs/npm/major-ai-skills) (fills repo sidebar) |
-| **GitHub Release** | Download `major-ai-skills-2.5.0.tgz` | Verified tarball from [V2.5.0 Release](https://github.com/alivirgo/Major-AI-Skills/releases/latest) |
+| **GitHub Release** | Download the versioned `major-ai-skills-*.tgz` | Package archive from the [latest published release](https://github.com/alivirgo/Major-AI-Skills/releases/latest) |
 | **skills.sh / Vercel** | `npx skills add alivirgo/Major-AI-Skills` | Discovery via install telemetry |
 | **Claude Code Marketplace** | `.claude-plugin/marketplace.json` | Add this repo as a marketplace, then install a specialized plugin |
 | **Gemini CLI Extension** | `gemini extensions install https://github.com/alivirgo/Major-AI-Skills` | [Gallery listing verified September 11, 2026](https://geminicli.com/extensions) |
@@ -331,7 +338,7 @@ Details: [docs/users/plugins.md](docs/users/plugins.md) · manifests in [`plugin
 <details open>
 <summary><b>❓ What is Major AI Skills?</b></summary>
 
-A curated, installable GitHub library of **412+ agent skills** for Claude Code, Cursor, Codex CLI, Gemini CLI, Antigravity, and related AI coding assistants - covering CAD, video, 3D, design, desktop utilities, devops tools, token efficiency, and common-sense habits.
+Major AI Skills is an MIT-licensed library of 412 installable instruction sets for coding agents. Each skill describes a specific workflow and how to check the result. For examples, see [application workflows](docs/users/application-workflows.md) or find a skill by exact ID in the [catalog](CATALOG.md).
 
 </details>
 

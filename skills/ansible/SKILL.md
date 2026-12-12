@@ -1,6 +1,6 @@
 ---
 name: ansible
-description: "Write idempotent Ansible playbooks, FQCN modules, roles, and inventories; gate prod with check/diff, pin collections, and keep ansible-vault secrets out of Git and chat."
+description: "Write and troubleshoot Ansible playbooks, roles, and inventory. Verify check mode, idempotency, rolling updates, collection resolution, and Vault handling."
 category: devops
 risk: safe
 source: self
@@ -10,212 +10,25 @@ tags: ["ansible", "playbooks", "roles", "collections", "vault", "check-mode", "i
 tools: ["claude", "cursor", "gemini", "codex"]
 ---
 
-# Ansible Configuration Management AI Skill Guide (Claude)
+# Ansible
 
-## Overview & Engine Architecture
+Use **Ansible 15.1.0** and **ansible-core 2.22.1** as the current reference. The community package includes a curated collection set. A core-only controller needs the project's external collections installed separately. Check `ansible --version` for the actual core, Python, configuration, and search paths, and `ansible-galaxy collection list` for the available collection versions and locations. Core 2.22 requires Python 3.13–3.15 on the controller. [Release announcement](https://forum.ansible.com/t/release-announcement-ansible-community-package-15-1-0/46866) · [Python support matrix](https://docs.ansible.com/projects/ansible/latest/reference_appendices/release_and_maintenance.html)
 
-Ansible pushes **desired state** to hosts (SSH, WinRM, or cloud APIs) via **playbooks** and **roles**. Controllers assemble inventory + vars, then run modules that converge without requiring agents on targets. Production quality means **idempotent modules** (not raw shell), **FQCN** (`ansible.builtin.*`), **pinned collections**, and **vaulted secrets**. Treat `--check --diff` as a pre-flight gate; never invent vault passwords or cloud credentials.
+## Confirm the inventory and execution environment
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                 Ansible control → managed nodes             │
-│                                                             │
-│  Inventory (static / dynamic) + group_vars / host_vars      │
-│  ├── Environment split: inventories/{dev,staging,prod}      │
-│  └── Vaulted secrets (never plaintext in Git)               │
-│                                                             │
-│  Playbook → roles (tasks / handlers / templates / defaults) │
-│  ├── Modules (FQCN) > command/shell                         │
-│  ├── Handlers fire only on changed                          │
-│  └── serial / max_fail_percentage for rolling risk          │
-│                                                             │
-│  Targets: Linux SSH | Windows WinRM | cloud modules         │
-│  Optional: AWX / Execution Environments for fleet scale     │
-└─────────────────────────────────────────────────────────────┘
-```
+Use the same configuration, execution environment, inventory sources, and collection versions as the job you are changing. Check the groups with `ansible-inventory -i <inventory> --graph`. Run the actual playbook's `--list-hosts` with its intended `--limit` before applying. Check delegated tasks and inventory-changing tasks separately. A host limit bounds play targets and can still leave a task delegating work elsewhere.
 
----
+Use fully qualified collection names in task files, and pin external collections that the project installs in `requirements.yml` or its execution environment. Keep environment-specific values in inventory variables and overridable role defaults with the role. When a value looks wrong, follow its actual source before adding another override.
 
-## When to use / when not to
+## Make the play converge
 
-**Use when**
+- Use a module that expresses the final state when one exists. For commands, use `argv` to pass arguments directly. Give a mutating command a real state check or an appropriate `creates` or `removes` guard. Set `changed_when: false` for a read-only command. Changing the recap alone cannot make a write idempotent.
+- Validate a configuration candidate before replacement when the service provides a suitable validator. Notify a handler from the task that changes the configuration and verify the service after the handler runs. Use `meta: flush_handlers` when a following health check needs to observe the reload in the same play.
+- Run syntax checks and check mode against a controlled inventory, then apply to a disposable target and run it again. Check mode simulates only supported actions. Tasks that explicitly set `check_mode: false` can still run, and conditions based on registered results can behave differently. Use `--diff` only where the before and after content is safe to show.
+- For a rolling update, choose `serial` and failure handling based on the service's availability requirements. Test the health check and failure path on one target before widening the rollout. Ansible does not automatically roll back earlier successful tasks or batches.
 
-- Bootstrapping packages, users, services, and configs on VMs/bare metal.
-- Writing reusable roles and collections for app deploy glue after `@terraform` provisions hosts.
-- Encrypting secrets with ansible-vault; dry-running with `--check --diff`.
+## Handle secrets on the controller
 
-**Do not use when**
+Use the project's Vault identities or credential store. Keep decrypted values out of diffs, inventory dumps, and debug output. Core 2.22 masks registered secrets in its output paths. Review custom callbacks that write to files or external systems and apply `mask_secrets()` to text they emit directly. Test with harmless fixture secrets when upgrading. [Check and diff mode](https://docs.ansible.com/projects/ansible-core/2.22/playbook_guide/playbooks_checkmode.html) · [Core 2.22 porting guide](https://docs.ansible.com/projects/ansible/15/porting_guides/porting_guide_core_2.22.html)
 
-- You need multi-node scheduling, rolling Deployments, or cluster RBAC as the primary model → `@kubernetes` / `@helm`.
-- Image build / local multi-container graphs are the unit of delivery → `@docker` (Ansible may only provision the host).
-- Someone asks to commit vault passwords, cloud keys, or plaintext `group_vars` secrets → refuse; use vault + CI secret mounts.
-
----
-
-## Operational Capabilities & Agent Directives
-
-1. **Prefer modules over shell**: `ansible.builtin.package`, `copy`, `template`, `service`, `user`, `lineinfile`. Use `command`/`shell` only when no module exists—and add `creates`/`removes` or honest `changed_when`.
-2. **Always use FQCN** (`ansible.builtin.template`) so collection resolution is explicit and lintable.
-3. **Handlers for restarts**: `notify` only on real `changed`; never restart on every run via always-`changed` shell.
-4. **Prod gate**: `ansible-playbook -i inventories/prod site.yml --check --diff` (limit one host when diffs are large) before live apply.
-5. **Pin collections** in `requirements.yml` with versions; install via `ansible-galaxy collection install -r requirements.yml`.
-6. **Split inventories** by environment; never point ad-hoc `--limit` at prod without explicit user confirmation.
-7. **Vault secrets only**: encrypt `group_vars/*/vault.yml`; never put vault passwords in the repo, chat, or playbook defaults.
-8. **Rolling risk**: set `serial` and `max_fail_percentage` on fleet-wide service flips.
-
----
-
-## Production Example: role + inventory + check gate
-
-`inventories/prod/hosts.yml`:
-
-```yaml
-all:
-  children:
-    web:
-      hosts:
-        web-01.example.com:
-        web-02.example.com:
-  vars:
-    ansible_user: deploy
-    ansible_become: true
-```
-
-`requirements.yml`:
-
-```yaml
----
-collections:
-  - name: community.general
-    version: ">=8.0.0,<10.0.0"
-  - name: ansible.posix
-    version: ">=1.5.0,<2.0.0"
-```
-
-`site.yml`:
-
-```yaml
----
-- name: Configure web hosts
-  hosts: web
-  become: true
-  serial: 1
-  max_fail_percentage: 25
-  roles:
-    - role: common
-    - role: nginx
-      vars:
-        nginx_worker_processes: auto
-```
-
-`roles/nginx/tasks/main.yml`:
-
-```yaml
----
-- name: Ensure nginx is installed
-  ansible.builtin.package:
-    name: nginx
-    state: present
-
-- name: Deploy nginx site config
-  ansible.builtin.template:
-    src: site.conf.j2
-    dest: /etc/nginx/sites-available/app.conf
-    mode: "0644"
-  notify: Reload nginx
-
-- name: Enable site
-  ansible.builtin.file:
-    src: /etc/nginx/sites-available/app.conf
-    dest: /etc/nginx/sites-enabled/app.conf
-    state: link
-  notify: Reload nginx
-
-# Last resort when no module exists — make reporting honest
-- name: Probe nginx config (read-only)
-  ansible.builtin.command: nginx -t
-  register: nginx_test
-  changed_when: false
-  failed_when: nginx_test.rc != 0
-```
-
-`roles/nginx/handlers/main.yml`:
-
-```yaml
----
-- name: Reload nginx
-  ansible.builtin.service:
-    name: nginx
-    state: reloaded
-```
-
-Validation loop:
-
-```bash
-ansible-galaxy collection install -r requirements.yml
-ansible-inventory -i inventories/prod --list
-ansible-playbook -i inventories/prod site.yml --syntax-check
-ansible-playbook -i inventories/prod site.yml --check --diff --limit web-01.example.com
-ansible-vault encrypt group_vars/prod/vault.yml   # once; password via --vault-password-file (gitignored)
-ansible-playbook -i inventories/prod site.yml --ask-vault-pass
-```
-
----
-
-## Technical Troubleshooting Matrix
-
-| Signature | Likely cause | Fix path |
-| :--- | :--- | :--- |
-| `UNREACHABLE!` / SSH timeout | Key, bastion, or `ProxyJump` missing | `-vvv`; fix `ansible_ssh_common_args` / inventory vars |
-| `changed=` on every run | `shell`/`command` without `changed_when`/`creates` | Switch to module or add honest idempotency guards |
-| Handler restarts every run | Probe task reports `changed` | `changed_when: false` on read-only tasks |
-| Template wrong / empty | Undefined var or wrong host/group_vars | `ansible-inventory --host H`; add `defaults/main.yml` |
-| Check mode misses later tasks | Conditionals depend on registered live results | Document check-mode limits; use `check_mode: false` only when justified |
-| Vault decrypt fail | Wrong password / vault-id | Confirm `--vault-id` and encrypted file set |
-| Module not found | Collection not installed / unpinned | `ansible-galaxy collection install -r requirements.yml` |
-| Partial fleet outage after apply | No `serial` / fail budget | Add `serial` + `max_fail_percentage`; tag rollback tasks |
-
----
-
-## Best Practices
-
-1. Name every task; use tags (`--tags`) for incident partial runs.
-2. Put secrets in vaulted files; reference with `{{ vault_db_password }}`—never literal credentials in examples.
-3. Prefer Execution Environments / AWX for shared controller consistency on large fleets.
-4. Pair with `@terraform` (provision) then Ansible (configure); avoid duplicating cloud resource creation in both.
-5. Lint with `ansible-lint`; treat `no-changed-when` failures as real bugs.
-6. Document required `become` and network access (bastion) in the role README.
-
----
-
-## Limitations
-
-- Check mode is a simulation: modules without check support no-op; registered-var conditionals may skip falsely.
-- Windows and network devices need specialized collections and remoting (`ansible.windows`, vendor collections).
-- Extremely large fleets need AWX/Tower or EE pipelines—raw laptop controllers do not scale.
-- Stop and ask if vault password location, inventory ownership, or prod `--limit` scope is unclear.
-
----
-
-## Related Skills
-
-- `@terraform` — provision machines Ansible configures
-- `@docker` — when config moves into images; Ansible only hardens the host
-- `@kubernetes` / `@helm` — cluster-native config instead of SSH fleets
-- `@vault` — dynamic secrets beyond static ansible-vault files
-- `@argocd` / `@fluxcd` — GitOps for K8s (complement, not replace, VM Ansible)
-
----
-
-## Agent Operational Directive
-
-> **MANDATORY**: Prefer FQCN modules over shell; make any unavoidable `command`/`shell` idempotent with `creates`/`changed_when`. Gate production with `--check --diff`. Pin collections in `requirements.yml`. Never commit vault passwords or plaintext secrets; never invent credentials. Confirm inventory and `--limit` before touching prod.
-
----
-
-## Source anchors (research)
-
-- [Check mode and diff mode](https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_checkmode.html)
-- [Installing collections (`requirements.yml`)](https://docs.ansible.com/projects/ansible/latest/collections_guide/collections_installing.html)
-- [ansible-lint `no-changed-when`](https://docs.ansible.com/projects/lint/rules/no-changed-when/)
-- [ansible.builtin.shell module notes](https://docs.ansible.com/projects/ansible/latest/collections/ansible/builtin/shell_module.html)
+See [a local convergence test](gpt.md) for a full example and [run diagnostics](gemini.md) for connection, variable, and handler failures.

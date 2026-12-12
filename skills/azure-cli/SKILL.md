@@ -1,6 +1,6 @@
 ---
 name: azure-cli
-description: "Operate Azure CLI (az) with subscription-scoped ARM, managed identities, AKS/App Service/Key Vault workflows, and RBAC patterns agents mis-scope."
+description: "Operate Azure resources with az, verify tenant and subscription, troubleshoot RBAC and workload identity, preview Bicep deployments, and work with AKS, App Service, ACR, Storage, and Key Vault."
 category: devops
 risk: safe
 source: self
@@ -10,163 +10,34 @@ tags: ["azure", "az", "azure-cli", "arm", "rbac", "managed-identity", "aks", "ke
 tools: ["claude", "cursor", "gemini", "codex"]
 ---
 
-# Azure CLI (az) AI Skill Guide (Claude)
+# Azure CLI
 
-## Overview & Engine Architecture
+Examples target **Azure CLI 2.94.1**. Check `az version` for both the CLI and extension versions. Reproduce problems on the pipeline's pinned build before upgrading it. On Windows, 2.94.1 ships x64 MSI and ZIP packages. The 2.94 release line also fixes how AKS credential commands find `kubelogin`. [Microsoft release notes](https://learn.microsoft.com/cli/azure/release-notes-azure-cli?tabs=azure-cli)
 
-The **Azure CLI** (`az`) calls **Azure Resource Manager (ARM)**. Work is scoped by **tenant → subscription → resource group → resource**. Auth is interactive login, service principal, managed identity, or **federated OIDC** (GitHub Actions). Agents always resolve **tenant, subscription, and location** before mutating—Azure often returns `NotFound` / “subscription doesn’t exist” when the real issue is **wrong context or missing RBAC**, not a missing resource name.
+## Find the target before changing it
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                 Azure CLI → ARM path                          │
-│                                                             │
-│  Identity                                                   │
-│  ├── az login (user / device code)                          │
-│  ├── SP / federated credential (OIDC CI)                    │
-│  └── Managed identity (compute / Automation)                │
-│                                                             │
-│  Scope                                                      │
-│  ├── Tenant → Subscription (az account set)                 │
-│  ├── Resource group + location defaults                     │
-│  └── RBAC assignments (role + scope + principal)            │
-│                                                             │
-│  Workloads                                                  │
-│  └── AKS · App Service · ACR · Storage · Key Vault · …      │
-└─────────────────────────────────────────────────────────────┘
+```sh
+az cloud show --query name -o tsv
+az account show --query '{subscription:id,tenant:tenantId,identityType:user.type}' -o json
+az account list --all --query '[].{name:name,id:id,tenant:tenantId,state:state}' -o table
 ```
 
----
+Resolve the cloud, tenant, subscription ID, and resource ID from the task or deployment configuration. Use explicit `--subscription` and group/name arguments, or a full resource ID where the command accepts it. Confirm the returned resource ID before modifying a resource found by name. For scripts, use JSON or a single scalar TSV field. Check the CLI exit status before interpreting an empty result.
 
-## When to use / when not to
+Use interactive `az login --tenant` for a person, managed identity on supported Azure compute, or workload identity federation for CI. In GitHub Actions, configure the federated subject for the actual branch, tag, or environment and grant the login job `id-token: write`. Match the cloud and token audience for sovereign deployments. Keep access tokens, Key Vault values, SAS URLs, and kubeconfig contents out of logs and chat.
 
-**Use when**
+## Match the permission to the operation
 
-- Creating/managing resource groups, App Services, AKS, ACR, storage, and role assignments.
-- Fetching AKS kubeconfig, App Service logs, or Key Vault metadata (not dumping secrets to chat).
-- Debugging “wrong subscription” / RBAC timing after permission grants.
+| Operation | What to verify |
+| --- | --- |
+| Create an Azure role assignment | The caller needs `Microsoft.Authorization/roleAssignments/write` at the target scope. Use the assignee's tenant-local object ID or managed identity `principalId`. For a service principal or managed identity, pass `--assignee-object-id` and `--assignee-principal-type ServicePrincipal` to avoid the CLI's directory lookup. |
+| App Service pulls an ACR image | Verify the identity assigned to the actual app or slot, then confirm the site's managed identity pull configuration. A user-assigned identity uses its resource ID for attachment, its principal ID for RBAC, and its client ID for `acrUserManagedIdentityID`. Check `acrUseManagedIdentityCreds`, the ACR permission mode, and registry network access. |
+| Authorize an ACR pull | Use `AcrPull` in registry RBAC mode or `Container Registry Repository Reader` in RBAC + ABAC mode. For a repository-limited grant, use the registry scope and an appropriate ABAC condition. |
+| Inspect Storage or Key Vault | A readable ARM resource can still reject data operations. For Blob commands use `--auth-mode login` when testing the caller's data permissions. For Key Vault, identify the vault's RBAC or access-policy model and check the network path and DNS. |
+| Get AKS credentials | Verify the cluster ID and use a separate kubeconfig when debugging. Fetching credentials checks ARM permissions. The subsequent Kubernetes request also needs cluster authentication, authorization, and API-server connectivity. |
 
-**Do not use when**
+[Role assignment reference](https://learn.microsoft.com/en-us/azure/role-based-access-control/role-assignments-cli) · [App Service managed identity pulls](https://learn.microsoft.com/en-us/azure/app-service/configure-custom-container#use-managed-identity-to-pull-image-from-azure-container-registry) · [ACR permission modes](https://learn.microsoft.com/en-us/azure/container-registry/container-registry-rbac-abac-repository-permissions)
 
-- Shared multi-env infra should be declarative → `@terraform` / `@pulumi` (Bicep OK for Azure-native).
-- Day-2 cluster workloads after credentials → `@kubernetes`.
-- Someone asks to paste client secrets or Key Vault secret **values** into chat/logs → refuse; use managed identity / Key Vault references / `@vault`.
+For Bicep changes, run what-if with the same scope, template, and parameters as the intended deployment. Review deletes, replacements, and resources what-if could not evaluate before applying. For an imperative change, read the target again and verify the field or provisioning state the request was meant to change.
 
----
-
-## Operational Capabilities & Agent Directives
-
-1. **Context first**: `az account show` and `az account list -o table` before every write session.
-2. **Pass `--subscription` / `--resource-group` explicitly** on mutates; do not trust ambient defaults in scripts.
-3. **Prefer managed identity / federated credentials** over client secrets for apps and CI.
-4. **RBAC creates**: use `--assignee-object-id` + `--assignee-principal-type` to skip Entra lookups that fail for SPs (`Insufficient privileges`).
-5. **Output**: `--output json` + JMESPath `--query` for automation; never scrape human tables.
-6. **Never print** Key Vault secret values, SP passwords, or federated credential secrets into chat/CI logs.
-7. After new RBAC grants, **refresh account cache** (`az account clear` + `az login`, or new shell)—ARM/RBAC can lag (~minutes).
-
----
-
-## Production Example: subscription gate + App Service + MI RBAC
-
-```bash
-# Login + subscription gate (use device code in remote shells)
-az login
-# az login --use-device-code
-az account list -o table
-az account set --subscription "00000000-0000-0000-0000-000000000000"
-az account show --query "{name:name, id:id, tenant:tenantId}" -o json
-
-az configure --defaults group=rg-prod-api location=eastus
-
-az group create -n rg-prod-api -l eastus
-az appservice plan create -g rg-prod-api -n plan-api --sku P1v3 --is-linux
-az webapp create -g rg-prod-api -p plan-api -n app-api-prod --runtime "NODE:20-lts"
-
-# User-assigned identity + ACR pull (no client secret)
-az identity create -g rg-prod-api -n id-api
-PRINCIPAL=$(az identity show -g rg-prod-api -n id-api --query principalId -o tsv)
-az webapp identity assign -g rg-prod-api -n app-api-prod --identities \
-  "$(az identity show -g rg-prod-api -n id-api --query id -o tsv)"
-
-az role assignment create \
-  --assignee-object-id "$PRINCIPAL" \
-  --assignee-principal-type ServicePrincipal \
-  --role "AcrPull" \
-  --scope "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod-api/providers/Microsoft.ContainerRegistry/registries/acrprod"
-
-# AKS kubeconfig → hand off to @kubernetes
-az aks get-credentials -g rg-prod-api -n aks-prod --overwrite-existing
-az aks show -g rg-prod-api -n aks-prod --query "powerState.code" -o tsv
-```
-
-CI (federated identity / OIDC — prefer over SP password):
-
-```bash
-# After azure/login action with client-id + tenant-id + subscription-id
-az account show
-az group list --query "[].name" -o tsv
-```
-
-What-if for large ARM/Bicep (prefer over blind `az deployment group create`):
-
-```bash
-az deployment group what-if -g rg-prod-api -f main.bicep
-```
-
----
-
-## Technical Troubleshooting Matrix
-
-| Signature | Likely cause | Fix path |
-| :--- | :--- | :--- |
-| `The subscription of '…' doesn't exist in cloud 'AzureCloud'` | No RBAC on sub; stale account cache; wrong tenant | Grant ≥ Reader on sub; `az account clear && az login`; verify tenant |
-| Resource `NotFound` but Portal shows it | Wrong subscription/RG context | `az account show`; pass `--subscription` / `-g` |
-| `Insufficient privileges` on `role assignment create` | SP cannot read Entra directory | Use `--assignee-object-id`; or grant Directory Readers carefully |
-| RBAC “done” but still 401 | ARM cache / propagation delay | Wait up to ~10 min; new shell; retry |
-| MI / Automation: `SubscriptionId cannot be null` | Identity has **zero** role assignments | Assign Reader/Contributor (least privilege) at needed scope |
-| Extension command missing | Extension not installed / version skew | `az extension add --name <n>`; pin versions in README/CI |
-| Interactive login fails in CI | No browser / device flow | Use OIDC federated credential or MI—not user login |
-
----
-
-## Best Practices
-
-1. Naming: `rg-<env>-<app>`, `aks-<env>`, `id-<app>`; tag with `env`, `owner`, `service`.
-2. Lock production RGs (`CanNotDelete`) when policy allows.
-3. App settings: Key Vault references over plaintext secrets; pair with `@vault` when org-standard.
-4. Document required `az` version + extensions in the repo README.
-5. Graduate shared infra from imperative `az` scripts to `@terraform` / `@pulumi` / Bicep.
-
----
-
-## Limitations
-
-- Imperative `az` scripts drift; IaC owns long-lived topology.
-- Cross-tenant and Entra consent flows may require a human.
-- Preview extensions can break pinned pipelines—treat as deliberate upgrades.
-- Stop and ask if subscription ID, tenant, or delete approval is missing.
-
----
-
-## Related Skills
-
-- `@kubernetes` — AKS workload ops after `get-credentials`
-- `@terraform` / `@pulumi` — declarative Azure infrastructure
-- `@vault` — org secret workflows vs Key Vault
-- `@docker` — images for ACR / App Service containers
-- `@aws-cli` / `@gcloud-cli` — analogous multi-cloud CLI patterns
-- `@github-actions` — OIDC login to Azure
-
----
-
-## Agent Operational Directive
-
-> **MANDATORY**: Resolve tenant/subscription with `az account show` before mutating. Prefer managed identity and federated OIDC over client secrets. Use `--assignee-object-id` for RBAC from SPs. Never print Key Vault secret values or SP passwords. Refresh login cache after new grants. If subscription or blast radius is unclear, stop and ask.
-
----
-
-## Source anchors (research)
-
-- [Manage Azure subscriptions with the CLI](https://learn.microsoft.com/en-us/cli/azure/manage-azure-subscriptions-azure-cli)
-- [Troubleshoot Azure RBAC](https://learn.microsoft.com/en-us/azure/role-based-access-control/troubleshooting)
-- [Subscription doesn’t exist (SP needs RBAC)](https://github.com/Azure/azure-cli/issues/28329)
-- [Managed identity subscription null](https://learn.microsoft.com/en-us/azure/automation/troubleshoot/managed-identity)
+See [scoped commands](gpt.md) for a what-if script and AKS credential handoff. Use [error triage](gemini.md) when the available evidence is a CLI failure or portal screenshot.

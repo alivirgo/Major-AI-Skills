@@ -1,62 +1,21 @@
 ---
-title: "Maxon Cinema 4D AI Skill Guide (Gemini)"
-description: "Multimodal Cinema 4D skill: diagnose Redshift RV artifacts, MoGraph viewport failures, and OCIO mismatches from screenshots plus Commandline/c4dpy log snippets."
-category: "3D Motion Graphics & Visual Effects"
-tags: ["cinema-4d", "redshift", "mograph", "gemini", "multimodal", "render-qa"]
+title: "Cinema 4D scene diagnostics"
+description: "Isolate MoGraph, Redshift, and color-management failures in Cinema 4D 2027 from scene evidence and worker logs."
+category: "3D / Cinema 4D Automation"
+tags: ["cinema-4d", "mograph", "redshift", "aces", "render-qa"]
 ---
 
-# Maxon Cinema 4D AI Skill Guide (Gemini)
+# Cinema 4D scene diagnostics
 
-## Overview & Engine Architecture
+Compare the same Take, camera, and frame before concluding that a viewport or Redshift RenderView differs from final output. Read the first renderer error and its nearby lines. A missing texture, an out-of-memory error, and a license failure each need different evidence from the worker.
 
-Gemini acts as a **C4D / Redshift diagnostics specialist**: read **multimodal evidence**—Render View (RV) stills, MoGraph viewport screenshots, AOV thumbnails, and truncated farm logs—to separate **VRAM/path** failures from **lighting/look** issues from **dynamics explosions**.
+| Symptom | Check |
+| --- | --- |
+| Clones stop reacting to a Field | Pick one clone that should change. Check the Cloner's Effector list, then the Effector's enabled channels and the Field layer's blend, remapping, and coordinates. Check whether a Take overrides one of those values. |
+| Simulation looks right locally and wrong on one worker | Compare cache paths and coverage at that frame. Verify the worker is using the same cached data and scene revision. |
+| Objects with no material turn black in the viewport | If a Redshift light is present, check whether the host is on 2027.1.0. Retest on 2027.1.1 before changing lighting or assigning materials as a workaround. |
+| Redshift fails during scene preparation or tessellation | Inspect the renderer's memory and geometry statistics. Isolate the high-cost object, displacement, texture set, or instance mode in a short test before changing sampling. |
+| EXR looks washed out in review | Compare working space, input tagging, and view transform in the review app. Check whether a transform was baked into the output before applying another one. |
+| Cryptomatte or another AOV is missing | Check that the Take uses the intended render settings, that the pass is enabled, and that the EXR actually contains the expected channels or layers. Check Redshift's direct output and Cinema 4D Multi-Pass destinations separately. |
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                 Multimodal C4D triage                       │
-│  RV beauty / AOVs → noise vs fireflies vs black             │
-│  Viewport MoGraph → collision explode vs missing effector   │
-│  Logs: CUDA OOM vs missing tex vs OCIO                      │
-└─────────────────────────────────────────────────────────────┘
-```
-
----
-
-## Operational Capabilities & Agent Directives
-
-1. **Black frame**: check camera, lights, world/GI, film transparency, and whether Redshift is the active renderer—not Standard.
-2. **Noise / fireflies**: sample count vs lights with tiny sources; suggest clamps / light samples before blind sample doubling.
-3. **VRAM OOM in log**: recommend proxies + texture streaming before hardware advice.
-4. **MoGraph explode screenshot**: look for interpenetrating clones at frame 0; ask for Dynamics Body collision shape settings.
-5. **Color shift local vs farm**: compare OCIO view transform in UI screenshot vs EXR linear delivery.
-6. **Never recommend pasting license keys** from screenshots—redirect to authorized IT process.
-
----
-
-## Diagnostic playbook
-
-| User shows | Likely stage | Next evidence to request |
-| :--- | :--- | :--- |
-| Red/black RV, CUDA in log | Memory | Redshift Memory prefs + texture list |
-| Exploding clones at F0 | Dynamics | Cloner Dynamics tag collision shape |
-| Washed EXR in Nuke | Color | OCIO config path on worker + view transform |
-| Pink materials | Paths | Project Asset Inspector screenshot |
-| Farm empty sequence | CLI | Exact Commandline argv + first 40 log lines |
-
----
-
-## Output format for agents
-
-Return: **stage** (scene/MoGraph/Redshift/farm), **evidence** (what the image/log shows), **one concrete fix**, **VRAM or OCIO note** when relevant.
-
----
-
-## When images are insufficient
-
-Request: C4D/Redshift version strings, `Commandline` argv, and whether Out-of-Core / texture streaming are enabled.
-
----
-
-## Agent Operational Directive
-
-> **MANDATORY**: Diagnose from RV + logs before rewriting whole scenes. Separate VRAM/path/OCIO failures from lookdev. Do not invent credentials or registry “fixes” with secrets.
+When a screenshot leaves the cause open, request the relevant Take and render-settings panels or the first worker error. For an output mismatch, compare a saved frame with matching settings before changing the scene.

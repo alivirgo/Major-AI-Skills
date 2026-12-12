@@ -1,56 +1,14 @@
 ---
-title: "Adobe After Effects Motion Graphics AI Skill Guide (Gemini)"
-description: "Operational skill for Gemini to diagnose AE comps, expression errors, Render Queue statuses, and Essential Graphics panels from screenshots."
+title: "After Effects comp and render diagnostics"
+description: "Pinpoint expression, media, display, and Render Queue failures."
 category: "Motion Graphics Automation"
 tags: ["after-effects", "gemini", "expressions", "render-queue", "mogrt"]
 ---
 
-# Adobe After Effects Motion Graphics AI Skill Guide (Gemini)
+# Compare the same composition frame
 
-## Overview & Engine Architecture
-
-Gemini acts as a **Motion QA / Diagnostics Specialist**: read **comp viewers**, **expression error banners**, **Render Queue status columns**, and **Essential Graphics** panels to separate **expression**, **font**, **template**, and **cache** failures.
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                 Multimodal AE triage                          │
-│  Viewer: missing font / wrong safe margins                    │
-│  Timeline: expression bang / disabled layer                   │
-│  RQ: NEEDS_OUTPUT / ERR_STOPPED / QUEUED                      │
-│  Essential Graphics: exposed props vs mogrt expectations      │
-└─────────────────────────────────────────────────────────────┘
-```
-
----
-
-## Operational Capabilities & Agent Directives
-
-1. **Yellow expression banner** → request expression text + layer/property path screenshot.
-2. **RQ NEEDS_OUTPUT** → confirm Output Module path includes container extension.
-3. **Font fallback** → Character panel font name vs studio list.
-4. **mogrt mismatch in Premiere** → verify exposed control types (text/slider/color/checkbox only).
-5. **Never solicit Adobe passwords** or ask to paste license keys.
-
----
-
-## Diagnostic playbook
-
-| User shows | Likely stage | Next evidence |
-| :--- | :--- | :--- |
-| Expression bang icon | Bad path / syntax | Expression editor contents |
-| RQ item gray / needs output | Missing file path | Output Module settings |
-| Render stops mid-way | Disk full / codec | RQ error text + free space |
-| Premiere mogrt not editable | Prop not exposed | Essential Graphics panel |
-| Dynamic Link checkerboard | Cache / link stale | Purge + refresh Link |
-
----
-
-## Agent Operational Directive
-
-> **MANDATORY**: Diagnose from RQ status and expression banners before rewriting comps. Distinguish missing templates from missing output paths. Never request Adobe credentials.
----
-
-## Source anchors
-
-- [Render Queue statuses](https://ae-scripting.docsforadobe.dev/renderqueue/renderqueue/)
-- Adobe Help — Essential Graphics / mogrt
+- **A title or graphic appears one frame early.** Compare display start, comp frame rate, layer in/out points, and the first output frame.
+- **An expression errors after duplicating a comp.** Inspect the reported line and resolve the referenced layer or effect in the duplicate. Check the expression engine and use the match name where a script depends on a property identifier.
+- **Preview and output disagree.** Compare comp, range, output module color settings, alpha representation, and viewer interpretation. Check whether a proxy was in use.
+- **A render stops at one frame.** Note the first error, render a short range around it, and isolate the effect, nested comp, font, or source media involved.
+- **A MOGRT control is missing in Premiere.** Check the exported template version and the primary comp's Essential Graphics controls, then test in the actual receiving build.

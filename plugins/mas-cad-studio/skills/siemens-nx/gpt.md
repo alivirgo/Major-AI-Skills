@@ -1,125 +1,76 @@
 ---
-title: "Siemens NX AI Skill Guide (GPT & Codex)"
-description: "Comprehensive operational skill specification for OpenAI GPT and Codex to automate, script, troubleshoot, and optimize Siemens NX, NX Open API, Python Journaling, and Block UI Styler."
+title: "NX Open journals for Designcenter"
+description: "Inventory a native Siemens part without saving it, and verify NX Open edits and translator jobs for the installed release."
 category: "Integrated CAD/CAM/CAE Engineering Suite"
-tags: ["siemens-nx", "nx-open", "python-journal", "block-ui", "gpt-codex", "cad-automation"]
+tags: ["siemens-nx", "nx-open", "python-journal", "cad-automation"]
 ---
 
-# Siemens NX AI Skill Guide (GPT & Codex)
+# NX Open journals for Designcenter
 
-## Overview & Engine Architecture
-Siemens NX provides a comprehensive, enterprise-grade programmatic API via **NX Open** (supporting Python 3, C++, .NET, and Java) alongside the **User Function (UF)** low-level geometric interface. GPT/Codex acts as a Principal NX Open Developer and CAD Tools Architect, delivering **robust Python journals**, **custom Block UI Styler dialogs**, **CAM post-processing pipelines**, and **batch CAD translation servers**.
+Run Python journals inside the installed NX Open runtime. Use the NX command prompt for batch work and the desktop journal player when a script needs selection, dialogs, or drawing views. For old snippets, check against `UGOPEN\pythonStubs` when installed. The editor stubs describe the API and cannot run a journal by themselves.
 
-### Developer Architecture & Execution Engine
+## Inventory a native part in a fresh session
 
+This Windows batch example accepts one local `.prt` file. It reports solid and sheet bodies owned by the opened part and prints any load diagnostics. It leaves assembly occurrence counting to a separate traversal. Save the example as `inspect_part.py` and run it in a fresh, licensed native-mode session from the NX command prompt. Use the location of `run_journal.exe` in the installed build.
+
+```cmd
+"%UGII_BASE_DIR%\NXBIN\run_journal.exe" "C:\Journals\inspect_part.py" -args "C:\Parts\bracket.prt"
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                 NX Open Developer Platform                  │
-│                                                             │
-│  Object Model & Geometry Core                               │
-│  ├── `NXOpen.Session`, `NXOpen.Part`, `NXOpen.Features`     │
-│  ├── `NXOpen.UF.UFSession` (C-API Bridge for Math/Topology) │
-│  └── Expression & Parameter Management System               │
-│                                                             │
-│  Developer Tooling & Interfaces                             │
-│  ├── Standalone Headless Journal Engine (`run_journal.exe`) │
-│  ├── Block UI Styler (Declarative XML Dialog Framework)     │
-│  └── NX Open Author & Execution License Validation          │
-└─────────────────────────────────────────────────────────────┘
-```
-
----
-
-## Operational Capabilities & Agent Directives
-
-1. **NX Open Python Journal Authoring**: Construct production-grade Python scripts using `NXOpen` and `NXOpen.UF` that cleanly initialize sessions, manage undo marks, modify expressions, and perform feature modeling.
-2. **Block UI Styler Integration**: Develop custom user dialogs (`.dlx` templates) with event callback handlers (`initialize_cb`, `dialogShown_cb`, `apply_cb`, `update_cb`).
-3. **Automated CAM Toolpath Generation**: Script the instantiation of CAM operations (Cavity Mill, Floor Wall, 5-Axis Z-Level), tool creation, and toolpath computation via `NXOpen.CAM`.
-4. **Batch Assembly BOM & Hierarchy Export**: Build recursive scripts to traverse large multi-part assemblies, resolving component occurrences and exporting bill-of-materials metadata.
-
----
-
-## Production Python Automation: Parametric Flange Feature Builder
-
-Execute this script via `run_journal.exe` or inside the NX Journal Manager to procedurally construct a fully parameterized mounting flange with a bolt hole circle:
 
 ```python
-"""
-Siemens NX Open: Procedural Parametric Flange Generator
-Creates an extruded circular base with a patterned bolt circle.
-"""
+import argparse
+import json
+from pathlib import Path
 
-import math
 import NXOpen
-import NXOpen.Features
-import NXOpen.GeometricUtilities
 
-def build_parametric_flange():
-    the_session = NXOpen.Session.GetSession()
-    work_part = the_session.Parts.Work
 
-    if not work_part:
-        # Create new part if none open
-        work_part = the_session.Parts.NewDisplay("C:/Temp/flange.prt", NXOpen.Part.Units.Millimeters)
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("part", type=Path)
+    args = parser.parse_args()
 
-    # 1. Start Undo Mark
-    mark_id = the_session.SetUndoMark(NXOpen.Session.MarkVisibility.Visible, "Create Parametric Flange")
+    source = args.part.resolve()
+    if source.suffix.lower() != ".prt" or not source.is_file():
+        parser.error("provide an existing native .prt file")
 
-    # 2. Setup Expressions
-    expressions = work_part.Expressions
-    exp_od = expressions.CreateSystemExpressionWithUnits("Flange_OD=150", work_part.UnitCollection.FindObject("MilliMeter"))
-    exp_thk = expressions.CreateSystemExpressionWithUnits("Flange_Thick=20", work_part.UnitCollection.FindObject("MilliMeter"))
-    exp_bcd = expressions.CreateSystemExpressionWithUnits("Bolt_Circle_Dia=110", work_part.UnitCollection.FindObject("MilliMeter"))
-    exp_holes = expressions.CreateSystemExpression("Hole_Count=6")
+    session = NXOpen.Session.GetSession()
+    part, status = session.Parts.OpenBaseDisplay(str(source))
+    try:
+        load_issues = [
+            {
+                "part": status.GetPartName(index),
+                "reason": status.GetStatusDescription(index),
+            }
+            for index in range(status.NumberUnloadedParts)
+        ]
+    finally:
+        status.Dispose()
 
-    # 3. Create Base Cylinder (Cylinder Feature Builder)
-    cyl_builder = work_part.Features.CreateCylinderBuilder(NXOpen.Features.Feature.Null)
-    cyl_builder.Type = NXOpen.Features.CylinderBuilder.Types.AxisDiameterAndHeight
-    cyl_builder.Diameter.SetFormula("Flange_OD")
-    cyl_builder.Height.SetFormula("Flange_Thick")
-    cyl_builder.Origin = NXOpen.Point3d(0.0, 0.0, 0.0)
-    cyl_builder.Vector = NXOpen.Vector3d(0.0, 0.0, 1.0)
-    
-    flange_cyl_feat = cyl_builder.Commit()
-    cyl_builder.Destroy()
+    if part is None:
+        raise RuntimeError(f"Could not open {source}: {load_issues}")
+    if not isinstance(part, NXOpen.Part):
+        raise TypeError(f"Expected an NX modeling part: {source}")
 
-    # 4. Commit and Refresh View
-    the_session.UpdateManager.DoUpdate(mark_id)
-    print("Parametric Flange successfully generated with expressions.")
+    bodies = list(part.Bodies)
+    report = {
+        "part": part.Leaf,
+        "load_issues": load_issues,
+        "solid_bodies": sum(body.IsSolidBody for body in bodies),
+        "sheet_bodies": sum(body.IsSheetBody for body in bodies),
+    }
+    print(json.dumps(report))
+
 
 if __name__ == "__main__":
-    build_parametric_flange()
+    main()
 ```
 
----
+Treat load issues as part of the result. A parent assembly can open while some components are unavailable. The dedicated process handles session cleanup when the journal exits. If adapting this to a multi-file process, close only the parts it opened and release each load-status object.
 
-## Technical Troubleshooting Matrix
+## Adapt a journal
 
-| Issue & Failure Signature | Root Cause Analysis | Diagnostic & Resolution Pathway |
-| :--- | :--- | :--- |
-| **`NXOpen.NXException: Standard authoring license not found`** | The script attempts to execute un-signed journal code in an NX environment lacking an NX Open Author license. | 1. Ensure `NXOPEN_AUTHOR` or `NXOPEN_EXECUTION` license feature is checked out.<br>2. Run scripts via `run_journal.exe` (journals do not require signing within an active user session).<br>3. Sign compiled DLL binaries with `SignDotNet.exe` or `SignCPP.exe`. |
-| **`NXOpen.NXException: Update failed` after Feature Creation** | Builder parameter values violate geometric constraints or input curves do not form a closed profile. | 1. Wrap builder operations in `try...finally` to ensure `builder.Destroy()` is always invoked.<br>2. Check `builder.Validate()` before calling `.Commit()`.<br>3. Inspect the NX error log via `the_session.LogFile.WriteLine()`. |
-| **Memory Leak in Multi-File Batch Journal** | Parts opened via `the_session.Parts.OpenBaseDisplay()` were not closed after processing. | Always close processed parts using `work_part.Close(NXOpen.BasePart.CloseWhole.True, NXOpen.BasePart.CloseModified.CloseModified, None)`. |
-| **Block UI Dialog (`.dlx`) Fails to Launch** | Dialog file path is not in the `UGII_USER_DIR\application` directory or DLX schema version mismatch. | 1. Place `.dlx` files in a folder named `application/` and set `UGII_USER_DIR` to its parent.<br>2. Check case-sensitive path in `the_ui.CreateDialog(dlx_path)`. |
-
----
-
-## Command Line Syntax & Batch Processing
-
-```bash
-# Windows CLI: Execute Python Journal via run_journal
-"%UGII_BASE_DIR%\UGII\run_journal.exe" "C:\Scripts\build_flange.py"
-
-# Sign Custom NX Open Application Binary (.NET)
-"%UGII_BASE_DIR%\UGII\SignDotNet.exe" "C:\Plugins\CustomTool.dll"
-```
-
-### Essential File Locations
-- **Windows System Directory**: `%UGII_BASE_DIR%\UGII`
-- **Windows Syslog Location**: `%LOCALAPPDATA%\Siemens\NX<VER>\syslog_*.syslog`
-- **User Custom UI / DLX Path**: `%UGII_USER_DIR%\application`
-
----
-
-## Agent Operational Directive
-> **MANDATORY**: Always pair feature builders with `builder.Destroy()` in a `finally` block to release native memory allocations. Manage undo states with `the_session.SetUndoMark()` to allow safe rollbacks on failure.
+- Record a minimal example in the target build to find the right builder, selection rules, and translator settings. Remove recorded picks that depend on unstable face identifiers or display state. Check whether selected geometry belongs to the prototype or an occurrence.
+- For a feature edit, set an undo mark before the first change. If a builder commit or the model update fails, capture the NX error and roll back to the mark. If the journal needs to save, inspect the returned save status before reporting success.
+- For an assembly report, traverse component occurrences from the assembly root. Keep repeated instances distinct, even when they share one prototype. Record the configuration and load rules before aggregating by part ID or revision.
+- For STEP, record an export with the target translator and inspect the resulting `DexManager` builder and settings. Test that same export from the intended runner. An interactive export and a background export may behave differently. Use a part with known solid geometry, open the exported result, and compare it before running a batch. [Siemens Community STEP troubleshooting](https://community.sw.siemens.com/s/question/0D5Vb000003ZLrDKAW/hello-everybodyim-using-code-nxopen-to-convert-prt-files-to-stepstp-belowsome-prt-files-are-converted-properly-others-display-a-log-with-the-following-messageug-to-step-warning-no-parts-in-current-input-file)

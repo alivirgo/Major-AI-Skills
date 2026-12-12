@@ -1,121 +1,85 @@
 ---
-title: "Dassault Systèmes CATIA AI Skill Guide (GPT & Codex)"
-description: "Comprehensive operational skill specification for OpenAI GPT and Codex to automate, script, troubleshoot, and optimize Dassault Systèmes CATIA V5 & 3DEXPERIENCE pipelines, COM Automation, and Knowledgeware."
-category: "Advanced Surface & Solid Modeling PLM"
-tags: ["catia", "catia-v5", "com-automation", "python-cad", "knowledgeware", "gpt-codex", "plm"]
+title: "CATIA V5 Automation"
+description: "Read CATIA V5-6R2027 assembly occurrences through Windows COM and verify the scope before exporting or editing."
+category: "Integrated CAD and PLM"
+tags: ["catia", "catia-v5", "com-automation", "python-cad", "product-structure"]
 ---
 
-# Dassault Systèmes CATIA AI Skill Guide (GPT & Codex)
+# CATIA V5 Automation
 
-## Overview & Engine Architecture
-Dassault Systèmes CATIA V5/3DEXPERIENCE is the core engineering design engine across enterprise aerospace, automotive, and heavy machinery industries. GPT/Codex acts as a Principal CAD/PLM Automation Developer, delivering **Python `win32com` automation scripts**, **CATScript/VBA macro libraries**, **Knowledgeware rule definitions**, and **headless batch conversion pipelines**.
+## Inventory the active CATProduct
 
-### System Architecture & Automation Stack
+Run this from Windows with a licensed CATIA V5 session already open and `pywin32` available to the Python interpreter. Activate a saved CATProduct and pass its full path. The report preserves repeated placements, prints JSON only when traversal succeeds, and leaves the session open. It inventories the tree CATIA exposes in its current load mode. Compare against the assembly navigator before using it for quantities.
 
+```cmd
+py inspect_product.py "D:\CAD\fixture.CATProduct"
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                 CATIA Enterprise Automation                 │
-│                                                             │
-│  Data & Geometry Engine (CGM - Convergence Geometric Modeler)│
-│  ├── Hybrid Modeling (Solids, Wireframe, GSD Surfaces)      │
-│  ├── Specification Tree Graph & Feature History Hierarchy   │
-│  └── Knowledgeware Relations & Parameter Formulas           │
-│                                                             │
-│  Developer Interfaces                                       │
-│  ├── Win32 Type Library COM Automation (`CATIA.Application`) │
-│  ├── Visual Basic for Applications (VBA) & VBScript Engine  │
-│  └── CAA C++ Software Development Kit (Low-level Native API)│
-└─────────────────────────────────────────────────────────────┘
-```
-
----
-
-## Operational Capabilities & Agent Directives
-
-1. **Python COM Product Structure Traversal**: Write recursive Python scripts using `win32com.client` to traverse complex multi-tier `CATProduct` trees, extracting part numbers, instances, file paths, and metadata attributes.
-2. **Automated Feature & Sketch Construction**: Programmatically generate 2D parametric sketch profiles, pads, pockets, shaft revolutions, and surface lofts via the Part Design and GSD COM interfaces.
-3. **Batch Geometry Translation (STEP / IGES / 3D XML)**: Author headless conversion scripts using `CATBatchMonitor` or CLI wrappers to translate CAD repositories with preserved assembly hierarchies.
-4. **Knowledgeware Rule & Parameter Management**: Formulate parameterized Knowledgeware equations, user parameters (`Length`, `Angle`, `Real`), and automated design checks.
-
----
-
-## Production Python Automation: Recursive Assembly Tree Inspector
-
-Execute this script with Python (`pip install pywin32`) to recursively extract the complete BOM (Bill of Materials) from an open CATProduct assembly:
 
 ```python
-"""
-CATIA V5 Automation: Recursive Assembly BOM & Hierarchy Extractor
-Requires: pip install pywin32
-"""
+import argparse
+import json
+from pathlib import Path
 
-import sys
-import win32com.client
+from pywintypes import com_error
+from win32com.client import GetActiveObject
 
-def extract_assembly_bom(product, depth=0):
-    indent = "  " * depth
-    part_number = product.PartNumber
-    instance_name = product.Name
-    print(f"{indent}├── [{part_number}] (Instance: {instance_name})")
 
-    # Traverse child products / components
+def read_children(parent, parent_path=()):
+    children = parent.Products
+    for index in range(1, children.Count + 1):
+        position = (*parent_path, index)
+        try:
+            occurrence = children.Item(index)
+            yield {
+                "path": position,
+                "instance_name": occurrence.Name,
+                "part_number": occurrence.ReferenceProduct.PartNumber,
+            }
+        except com_error as error:
+            label = "/".join(map(str, position))
+            raise RuntimeError(f"Could not read occurrence {label}") from error
+        yield from read_children(occurrence, position)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("assembly", type=Path, help="Full path to the active CATProduct")
+    expected = parser.parse_args().assembly
+    if not expected.is_absolute() or expected.suffix.lower() != ".catproduct":
+        parser.error("pass an absolute .CATProduct path")
+
     try:
-        children = product.Products
-        for i in range(1, children.Count + 1):
-            child_product = children.Item(i)
-            extract_assembly_bom(child_product, depth + 1)
-    except Exception:
-        pass # Leaf node (CATPart)
+        app = GetActiveObject("CATIA.Application")
+        if not app.Documents.Count:
+            raise SystemExit("Open the intended CATProduct in CATIA V5 first.")
 
-def run_bom_extraction():
-    try:
-        catia = win32com.client.Dispatch("CATIA.Application")
-    except Exception as e:
-        print(f"Error: Could not connect to CATIA: {e}")
-        sys.exit(1)
+        document = app.ActiveDocument
+        actual = Path(document.FullName)
+        if actual != expected:
+            raise SystemExit(f"The active document is {actual}, expected {expected}")
 
-    doc = catia.ActiveDocument
-    if not doc:
-        print("No active document found.")
-        sys.exit(1)
+        root = document.Product
+        report = {
+            "assembly": document.Name,
+            "root_part_number": root.PartNumber,
+            "occurrences": list(read_children(root)),
+        }
+    except com_error as error:
+        raise SystemExit(f"CATIA V5 Automation failed (HRESULT {error.hresult:#x})") from None
+    except RuntimeError as error:
+        raise SystemExit(str(error)) from None
 
-    print(f"--- [CATIA ASSEMBLY BOM: {doc.Name}] ---")
-    extract_assembly_bom(doc.Product)
-    print("--- [BOM Extraction Completed] ---")
+    print(json.dumps(report, ensure_ascii=True, indent=2))
+
 
 if __name__ == "__main__":
-    run_bom_extraction()
+    main()
 ```
 
----
+The path is a sequence of 1-based child indices in the tree as read. Reordering the tree changes those indices. Use the occurrence name and parent path when comparing placements, and use reference identity and revision when grouping quantities. If reference access fails, inspect the component's load mode and source document before counting its placement. [V5 product structure interfaces](https://pycatia.readthedocs.io/en/0.3.6/api_product_structure_interfaces.html)
 
-## Technical Troubleshooting Matrix
+## Adapt the approach
 
-| Issue & Failure Signature | Root Cause Analysis | Diagnostic & Resolution Pathway |
-| :--- | :--- | :--- |
-| **`com_error: (-2147352567, 'Exception occurred.')`** | The requested feature or workbench interface is not available in the current document context (e.g. calling `Part` methods on a `ProductDocument`). | 1. Verify document type via `doc.Type` (`CATPart` vs `CATProduct`).<br>2. Check whether target object is active/open in editor.<br>3. Handle missing interfaces with explicit exception checks. |
-| **Cyclic Dependency Error during Part Update** | A geometric parameter references a downstream feature that depends on that same parameter. | 1. Open *Tools $\rightarrow$ Parameter Tree*.<br>2. Trace dependent formulas and delete cyclic loop relations.<br>3. Decouple features by creating intermediate Published datum planes/surfaces. |
-| **Silent Macro Execution Hang in Batch Mode** | Interactive modal dialog (e.g. Warning / License prompt) spawned in headless session. | 1. In CATScript/Python, set `CATIA.DisplayFileAlerts = False`.<br>2. Set `CATIA.Interactive = False` prior to invoking batch loops.<br>3. Restore `DisplayFileAlerts = True` on termination. |
-| **Drafting Sheet Export Fails with Missing Views** | Generative 2D drafting views were not updated after 3D part geometry modification. | 1. Open Drawing document.<br>2. Execute `sheet.Update()` on all drafting sheets before invoking `doc.ExportData(path, "pdf")`. |
-
----
-
-## Command Line Syntax & Batch Processing
-
-```bash
-# Windows CLI: Execute Python Script against Background CATIA
-python "C:\Pipeline\extract_bom.py"
-
-# Launch CATIA V5 with Specific Environment File
-"C:\Program Files\Dassault Systemes\B32\win_b64\code\bin\CNEXT.exe" -env CATIA_V5R32 -batch -macro "C:\Scripts\RunPreflight.CATScript"
-```
-
-### Essential File Locations
-- **Windows Environment Files**: `C:\ProgramData\DassaultSystemes\CATEnv`
-- **Windows User Settings**: `%APPDATA%\DassaultSystemes\CATSettings`
-- **Dassault License Log**: `C:\ProgramData\DassaultSystemes\Licenses\DSLS.log`
-
----
-
-## Agent Operational Directive
-> **MANDATORY**: In Python COM automation scripts, always set `CATIA.DisplayFileAlerts = False` to prevent modal dialogs from hanging background tasks. Traverse product trees recursively to process multi-tier assembly components.
+- For a V5 macro that edits geometry, test on a duplicate in the same workbench and license configuration. Use published inputs where the project depends on them. Check the update result before saving, and restore any session settings the macro changes.
+- For native 3DEXPERIENCE, use the APIs documented for the installed editor. In a product editor exposing `PLMProductService`, start from its `RootOccurrence` and resolve references through the platform object model. Follow the site's editor and PLM services for persistence. [3DEXPERIENCE and V5 developer guides](https://www.3ds.com/support/documentation/developer-guides)
+- For V5 STEP export, prove the translation on one file with the same session and translator settings first. If you automate `Document.ExportData`, use the installed documentation for the format token and export options. Write to a new destination. Open the result in the target reader before declaring the batch successful.

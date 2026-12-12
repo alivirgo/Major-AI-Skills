@@ -1,7 +1,7 @@
 {
   "name": "major-ai-skills",
-  "version": "2.5.0",
-  "description": "Installable agentic skills / AI agent skills (SKILL.md) for Claude Code, Cursor, Codex CLI, Gemini CLI & Antigravity - 412+ professional app, token-efficiency, and common-sense skills. SEO/GEO ready.",
+  "version": "2.6.0",
+  "description": "412 installable AI agent skills for Claude Code, Cursor, Codex, Gemini CLI, and Antigravity, with workflows for CAD automation, video production, cloud operations, and model serving.",
   "license": "MIT",
   "author": {
     "name": "Ali Virgo",

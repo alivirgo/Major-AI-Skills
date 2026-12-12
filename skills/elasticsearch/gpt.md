@@ -1,45 +1,39 @@
 ---
-title: "Elasticsearch AI Skill Guide (GPT & Codex)"
-description: "GPT/Codex Elasticsearch automation: bulk batching, alias swap scripts, and ILM policy JSON with backoff."
+title: "Elasticsearch mapping and alias checks"
+description: "Create a small disposable index and test alias-backed search."
 category: "DevOps / Search"
 tags: ["elasticsearch", "bulk", "ilm", "gpt-codex"]
 ---
 
-# Elasticsearch AI Skill Guide (GPT & Codex)
+# Verify a mapping with an actual query
 
-## Directives
+Run this in Kibana Dev Tools on a disposable Elasticsearch cluster, using names that are unused there.
 
-1. Generate **alias-based** index names in client config, never versioned physical indices.
-2. Bulk helpers: chunk by **5–15MB** or 500–5000 docs; retry 429 with jitter.
-3. Mappings: `dynamic: strict` unless explicitly approved.
-4. Reindex jobs: include `_reindex` slices + throttle (`requests_per_second`).
+~~~text
+PUT skill-events-v1
+{
+  "mappings": {
+    "dynamic": "strict",
+    "properties": {
+      "message": { "type": "text" },
+      "service": { "type": "keyword" }
+    }
+  },
+  "aliases": { "skill-events": { "is_write_index": true } }
+}
 
----
+PUT skill-events/_doc/event-1?refresh=wait_for&require_alias=true
+{ "message": "Cache primed successfully", "service": "web" }
 
-## Template: bulk with backoff (Python sketch)
+GET skill-events/_search
+{
+  "query": {
+    "bool": {
+      "must": [{"match": {"message": "cache primed"}}],
+      "filter": [{"term": {"service": "web"}}]
+    }
+  }
+}
+~~~
 
-```python
-def bulk_with_backoff(es, actions, max_retries=8):
-    delay = 1.0
-    for attempt in range(max_retries):
-        try:
-            return helpers.bulk(es, actions, raise_on_error=True)
-        except TransportError as e:
-            if e.status_code != 429:
-                raise
-            time.sleep(delay + random.random())
-            delay = min(delay * 2, 60)
-    raise RuntimeError("bulk failed after retries")
-```
-
----
-
-## Agent Operational Directive
-
-> **MANDATORY**: Codgen clients must target aliases and include snapshot/restore warnings in migration scripts.
-
----
-
-## Sources
-
-- [Elasticsearch reindex](https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-reindex.html)
+Expect document `event-1`. A write containing an undeclared field should be rejected. For a cutover after rebuilding an index, send the old alias removal and new alias addition in one `POST /_aliases` request. Set `must_exist: true` on the removal so a wrong old target fails the operation. Preserve any filter, routing, or write-index settings when transferring the alias. [Alias API](https://www.elastic.co/docs/api/elasticsearch/operation/operation-indices-update-aliases)

@@ -4,11 +4,15 @@
 
 ## One-sentence definition
 
-Major AI Skills is an installable open-source library of 412+ agentic skills (SKILL.md playbooks) for Claude Code, Cursor, Codex CLI, Gemini CLI, Antigravity, and related AI coding assistants, specializing in professional software applications, token-efficiency techniques, and common-sense prompting habits.
+Major AI Skills is an open-source library of 412 installable SKILL.md playbooks for Claude Code, Cursor, Codex CLI, Gemini CLI, and Antigravity.
 
 ## What problem it solves
 
-Most AI coding skill libraries focus on generic software engineering workflows. Major AI Skills instead provides deep, product-specific skills (for example SolidWorks, Blender, Figma, DaVinci Resolve, Raycast, Docker) plus efficiency rules that reduce token waste, packaged with a multi-host `npx` installer so agents load only the skills you choose.
+The library gives coding agents instructions for specific tools and tasks. Examples include checking a SOLIDWORKS STEP export, verifying FFmpeg output, previewing an Azure deployment, and confirming that a vLLM alias can serve a request. Choose only the skills you need through the catalog or the multi-agent npm installer.
+
+## Where are the updated application workflows?
+
+The [2.6.0 application guide](https://github.com/alivirgo/Major-AI-Skills/blob/master/docs/users/application-workflows.md) covers 20 skills across CAD, research imaging, video and audio, cloud operations, API testing, data, and model inference. It identifies the tool versions and which examples were run on a pinned tool, tested with a fixture or mock, or reviewed against documentation.
 
 ## How to install (copy-ready)
 

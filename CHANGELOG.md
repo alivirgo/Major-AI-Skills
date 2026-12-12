@@ -1,5 +1,11 @@
 ﻿# Changelog
 
+## 2.6.0
+
+- Updated 20 application skills for current tool releases, including CAD exchange, motion graphics and video delivery, infrastructure and API testing, analytics, and model inference.
+- Added focused examples for scene and assembly state, idempotency, output formats, and service readiness. The [application workflow guide](docs/users/application-workflows.md) records which examples ran on real tools, fixtures, or mocks.
+- Updated the README, site, package description, and discovery guides to help readers find the right workflow by product or task.
+
 ## 2.5.0 - 2026-10-23
 
 - Deepened **50 more skills** across Days 6–10 of the skill improvement backlog (now **100/412** completed).

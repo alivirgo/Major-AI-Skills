@@ -1,50 +1,14 @@
 ---
-title: "HashiCorp Consul AI Skill Guide (Gemini)"
-description: "Operational skill for Gemini to diagnose Consul empty DNS, ACL denials, Raft churn, and mesh intention blocks from CLI tables and UI screenshots."
+title: "Consul discovery and mesh diagnostics"
+description: "Distinguish missing registration, unhealthy service, ACL filtering, and mesh denial."
 category: "Service Discovery & Mesh"
 tags: ["consul", "gemini", "diagnostics", "acl", "raft", "health-checks"]
 ---
 
-# HashiCorp Consul AI Skill Guide (Gemini)
+# Diagnose from the consumer's vantage point
 
-## Overview & Engine Architecture
-
-Gemini acts as a **Consul Diagnostics Specialist**: read **`consul members`, health tables, intention lists, and Raft peer output** to separate **check failures**, **ACL**, and **quorum/network** issues.
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                 Multimodal Consul triage                    │
-│  Empty DNS → health critical vs not registered              │
-│  403 → ACL token/policy                                     │
-│  Leader flaps → raft peers / disk / partition               │
-│  Mesh timeout → intention missing / sidecar token           │
-└─────────────────────────────────────────────────────────────┘
-```
-
----
-
-## Operational Capabilities & Agent Directives
-
-1. **Empty discovery** → `consul health service` before rewriting DNS or client code.
-2. **403 / permission denied** → identify which ACL capability is missing; never ask for the bootstrap token value in chat.
-3. **Leader election churn** → raft peers + disk latency evidence before adding servers.
-4. **Connect failures with live TCP** → intentions and sidecar tokens.
-5. **KV “secret” smell** → redirect passwords to `@vault`.
-
----
-
-## Diagnostic playbook
-
-| User shows | Likely cause | Next evidence |
-| :--- | :--- | :--- |
-| dig returns nothing | Check failing | `health service -passing` |
-| One DC sees service, other doesn’t | Federation / ACL repl | members WAN; acl replication |
-| UI login / API 403 | Token scope | Policy rules (redact token) |
-| Frequent leader changes | Quorum stress | `raft list-peers`; iostat |
-| Sidecar RX denied | Intention | `intention list` |
-
----
-
-## Agent Operational Directive
-
-> **MANDATORY**: Diagnose health and ACLs before redesigning topology. Keep secrets out of KV. Never solicit bootstrap or gossip secrets in chat.
+- **The catalog returns no passing instances.** Compare the unfiltered service health result with the passing-only result in the same datacenter. Inspect service and node checks.
+- **A UI user sees instances the client cannot see.** Use the caller's scope and identity. Check `X-Consul-Results-Filtered-By-ACLs` on health responses before changing the registration.
+- **HTTP discovery works but DNS is empty.** Inspect the client's DNS forwarding path, domain and datacenter suffix, DNS TTL, and DNS agent token.
+- **Discovery works but the connection fails.** Check the advertised address and port, then the relevant proxy listeners, intentions, and service identity when using mesh.
+- **Leadership changes repeatedly.** Collect peer and server logs from the same time window. Compare network reachability and disk latency before touching Raft membership.

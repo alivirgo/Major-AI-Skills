@@ -43,8 +43,8 @@ Install an exact skill with the command beside it. The Vercel CLI prompts for th
 
 | Skill | Description | Install |
 | --- | --- | --- |
-| [`blender`](skills/blender/SKILL.md) | Automate Blender scenes with the bpy Python API, build Geometry Nodes workflows, configure Cycles or EEVEE renders, and troubleshoot headless batch jobs. | `npx skills add alivirgo/Major-AI-Skills --skill blender` |
-| [`cinema-4d`](skills/cinema-4d/SKILL.md) | Script Cinema 4D scenes with c4dpy and the Maxon API, wire MoGraph/Fields systems, and debug Redshift GPU renders, AOVs, and headless Commandline farm jobs agents routinely miss. | `npx skills add alivirgo/Major-AI-Skills --skill cinema-4d` |
+| [`blender`](skills/blender/SKILL.md) | Build or repair Blender scenes and Geometry Nodes, automate renders with bpy and the Blender CLI, and validate glTF, FBX, USD, or Alembic exports. | `npx skills add alivirgo/Major-AI-Skills --skill blender` |
+| [`cinema-4d`](skills/cinema-4d/SKILL.md) | Build and troubleshoot Cinema 4D scenes, MoGraph and Fields setups, Redshift renders, and Commandline or c4dpy workflows. Check external assets and USD, Alembic, or FBX handoffs. | `npx skills add alivirgo/Major-AI-Skills --skill cinema-4d` |
 | [`houdini`](skills/houdini/SKILL.md) | Automate Houdini with VEX and hou/hython, cook PDG/TOPs graphs, tune Vellum/FLIP/Pyro solvers, and debug Solaris/Karma XPU renders agents routinely miss. | `npx skills add alivirgo/Major-AI-Skills --skill houdini` |
 | [`substance-painter`](skills/substance-painter/SKILL.md) | Automate Substance 3D Painter texturing with the Python API, bake mesh maps safely, pack PBR exports for Unreal/Unity, and debug UDIM, TDR, and color-space failures agents routinely miss. | `npx skills add alivirgo/Major-AI-Skills --skill substance-painter` |
 | [`zbrush`](skills/zbrush/SKILL.md) | Automate ZBrush with ZScript macros, run ZRemesher and Decimation Master safely, extract 32-bit displacement/normals, and debug GoZ and multi-million-poly viewport failures agents routinely miss. | `npx skills add alivirgo/Major-AI-Skills --skill zbrush` |
@@ -60,11 +60,11 @@ Install an exact skill with the command beside it. The Vercel CLI prompts for th
 
 | Skill | Description | Install |
 | --- | --- | --- |
-| [`catia`](skills/catia/SKILL.md) | Automate CATIA V5 and 3DEXPERIENCE modeling workflows through CAA or COM, including shape design and assembly operations. | `npx skills add alivirgo/Major-AI-Skills --skill catia` |
+| [`catia`](skills/catia/SKILL.md) | Inspect and automate CATIA V5 or 3DEXPERIENCE CATIA assemblies, diagnose surface and publication links, and verify STEP or 3D XML handoffs. | `npx skills add alivirgo/Major-AI-Skills --skill catia` |
 | [`fusion-360`](skills/fusion-360/SKILL.md) | Automate Autodesk Fusion parametric models with the Python API, inspect timeline features, and prepare CAM workflows for review. | `npx skills add alivirgo/Major-AI-Skills --skill fusion-360` |
 | [`rhino`](skills/rhino/SKILL.md) | Automate Rhino modeling through RhinoCommon, work with Grasshopper data trees, and configure Rhino.Compute workflows. | `npx skills add alivirgo/Major-AI-Skills --skill rhino` |
-| [`siemens-nx`](skills/siemens-nx/SKILL.md) | Automate Siemens NX modeling with NX Open Python and troubleshoot synchronous modeling or Teamcenter integration. | `npx skills add alivirgo/Major-AI-Skills --skill siemens-nx` |
-| [`solidworks`](skills/solidworks/SKILL.md) | Automate SOLIDWORKS parts and assemblies with COM, Python, and VBA; inspect FeatureManager rebuild errors, configure mates, and batch-export CAD files. | `npx skills add alivirgo/Major-AI-Skills --skill solidworks` |
+| [`siemens-nx`](skills/siemens-nx/SKILL.md) | Inspect and automate Siemens Designcenter (formerly NX) with NX Open Python. Diagnose assembly loading, synchronous modeling, STEP/JT export, and Teamcenter revision issues. | `npx skills add alivirgo/Major-AI-Skills --skill siemens-nx` |
+| [`solidworks`](skills/solidworks/SKILL.md) | Troubleshoot SOLIDWORKS parts, assemblies, and drawings, or automate configuration-specific exports, custom properties, and mass reports with VBA or Windows COM. | `npx skills add alivirgo/Major-AI-Skills --skill solidworks` |
 
 ## common-sense
 
@@ -175,7 +175,7 @@ Install an exact skill with the command beside it. The Vercel CLI prompts for th
 | Skill | Description | Install |
 | --- | --- | --- |
 | [`bruno`](skills/bruno/SKILL.md) | Create version-controlled Bruno API collections, write Bru request files, and run API checks through the Bruno CLI in CI. | `npx skills add alivirgo/Major-AI-Skills --skill bruno` |
-| [`ffmpeg`](skills/ffmpeg/SKILL.md) | Transcode and compress video with FFmpeg, inspect streams with ffprobe, build filtergraphs and HLS outputs, and diagnose codec or hardware-encoder failures. | `npx skills add alivirgo/Major-AI-Skills --skill ffmpeg` |
+| [`ffmpeg`](skills/ffmpeg/SKILL.md) | Inspect media with ffprobe and use FFmpeg to select streams, transcode, trim, normalize audio, and verify deliverables. | `npx skills add alivirgo/Major-AI-Skills --skill ffmpeg` |
 | [`losslesscut`](skills/losslesscut/SKILL.md) | Trim and join media with LosslessCut using keyframe-aligned stream copy, Smart Cut when needed, and .llc v2 segment projects backed by FFmpeg. | `npx skills add alivirgo/Major-AI-Skills --skill losslesscut` |
 | [`nginx`](skills/nginx/SKILL.md) | Configure Nginx reverse proxies with TLS, rate limits, and Docker/K8s-safe upstream DNS; diagnose 502/504, probe kills, and buffering traps agents miss. | `npx skills add alivirgo/Major-AI-Skills --skill nginx` |
 | [`rclone`](skills/rclone/SKILL.md) | Sync, copy, check, crypt, and mount cloud remotes with rclone; prefer dry-run before sync deletions; tune VFS cache and avoid bisync lockouts. | `npx skills add alivirgo/Major-AI-Skills --skill rclone` |
@@ -225,7 +225,7 @@ Install an exact skill with the command beside it. The Vercel CLI prompts for th
 | [`nodejs`](skills/nodejs/SKILL.md) | Build Node.js services with ESM/CJS clarity, non-blocking I/O, streams, webhook raw-body handling, graceful shutdown, and pinned engines. Use for HTTP servers, Stripe webhooks on Express/Fastify, and CLI tooling. | `npx skills add alivirgo/Major-AI-Skills --skill nodejs` |
 | [`openai-api`](skills/openai-api/SKILL.md) | Integrate OpenAI Responses (preferred) and Chat Completions with structured outputs, tools, embeddings, retries, and store/privacy controls agents routinely miss. | `npx skills add alivirgo/Major-AI-Skills --skill openai-api` |
 | [`owasp-asvs`](skills/owasp-asvs/SKILL.md) | Map application-security review evidence to OWASP ASVS requirements, select an appropriate verification level, and triage gaps. | `npx skills add alivirgo/Major-AI-Skills --skill owasp-asvs` |
-| [`postman`](skills/postman/SKILL.md) | Build Postman collections and environments, write request scripts, and run API smoke checks with Newman. | `npx skills add alivirgo/Major-AI-Skills --skill postman` |
+| [`postman`](skills/postman/SKILL.md) | Build and verify Postman collections and environments, write response tests, and choose the correct local or CI runner for v2.1 or v3 collections. | `npx skills add alivirgo/Major-AI-Skills --skill postman` |
 | [`prisma`](skills/prisma/SKILL.md) | Operate Prisma schema, migrate dev/deploy, typed Client queries, transactions, and pooled vs direct DB URLs—avoiding serverless connection exhaustion and N+1 relation loads. | `npx skills add alivirgo/Major-AI-Skills --skill prisma` |
 | [`prompt-regression-gate`](skills/prompt-regression-gate/SKILL.md) | Gate prompt, model, tool-schema, or packer changes with paired runs on a frozen eval set, slice-level regression checks, relative baselines, and explicit go/no-go thresholds. Use before merging prompt PRs or swapping models. | `npx skills add alivirgo/Major-AI-Skills --skill prompt-regression-gate` |
 | [`python-packaging`](skills/python-packaging/SKILL.md) | Package Python projects with pyproject.toml, build wheels, configure test and lint tools, and prepare index publishing. | `npx skills add alivirgo/Major-AI-Skills --skill python-packaging` |
@@ -244,7 +244,7 @@ Install an exact skill with the command beside it. The Vercel CLI prompts for th
 | [`temporal`](skills/temporal/SKILL.md) | Author deterministic Temporal workflows and idempotent activities; deploy with versioning/replay tests; configure mTLS auth; understand visibility backup limits and saga compensation—not in-memory orchestration. | `npx skills add alivirgo/Major-AI-Skills --skill temporal` |
 | [`typescript`](skills/typescript/SKILL.md) | Ship strict TypeScript with sound tsconfig (NodeNext/Bundler), unknown-at-boundaries narrowing, discriminated unions, satisfies, and runtime validation—without silencing errors with any or unsafe assertions. | `npx skills add alivirgo/Major-AI-Skills --skill typescript` |
 | [`vercel`](skills/vercel/SKILL.md) | Configure Vercel projects with scoped env vars, preview vs production deploys, Node/framework build settings, and log-driven failure triage—avoid NEXT_PUBLIC_ secret leaks and runtime mismatches. | `npx skills add alivirgo/Major-AI-Skills --skill vercel` |
-| [`vllm`](skills/vllm/SKILL.md) | Deploy and tune vLLM OpenAI-compatible servers: PagedAttention KV budgeting, continuous batching, chunked prefill, tensor parallel, quantization, and preemption/OOM failure modes. | `npx skills add alivirgo/Major-AI-Skills --skill vllm` |
+| [`vllm`](skills/vllm/SKILL.md) | Deploy and tune vLLM OpenAI-compatible servers. Verify model aliases and chat requests, size the KV cache, and diagnose latency, preemption, or worker startup failures. | `npx skills add alivirgo/Major-AI-Skills --skill vllm` |
 | [`vscode`](skills/vscode/SKILL.md) | Configure VS Code tasks, debugging, settings, and extensions, and automate editor workflows with the code CLI. | `npx skills add alivirgo/Major-AI-Skills --skill vscode` |
 | [`wordpress`](skills/wordpress/SKILL.md) | Build and harden WordPress themes/plugins with escape-on-output, capability+nonce gates, prepared SQL, REST permission_callback, and WP-CLI-safe cutovers—security failures agents routinely ship. | `npx skills add alivirgo/Major-AI-Skills --skill wordpress` |
 | [`xcode-ios`](skills/xcode-ios/SKILL.md) | Configure Xcode targets, simulators, signing, SwiftUI or UIKit projects, and archive or export workflows. | `npx skills add alivirgo/Major-AI-Skills --skill xcode-ios` |
@@ -254,16 +254,16 @@ Install an exact skill with the command beside it. The Vercel CLI prompts for th
 | Skill | Description | Install |
 | --- | --- | --- |
 | [`airflow`](skills/airflow/SKILL.md) | Build and troubleshoot Apache Airflow DAGs, operators, sensors, schedules, and retry behavior for data pipelines. | `npx skills add alivirgo/Major-AI-Skills --skill airflow` |
-| [`ansible`](skills/ansible/SKILL.md) | Write idempotent Ansible playbooks, FQCN modules, roles, and inventories; gate prod with check/diff, pin collections, and keep ansible-vault secrets out of Git and chat. | `npx skills add alivirgo/Major-AI-Skills --skill ansible` |
+| [`ansible`](skills/ansible/SKILL.md) | Write and troubleshoot Ansible playbooks, roles, and inventory. Verify check mode, idempotency, rolling updates, collection resolution, and Vault handling. | `npx skills add alivirgo/Major-AI-Skills --skill ansible` |
 | [`argocd`](skills/argocd/SKILL.md) | Operate Argo CD GitOps with AppProjects, safe automated sync/prune, and RespectIgnoreDifferences—debug OutOfSync/Degraded without kubectl drift that fights the controller. | `npx skills add alivirgo/Major-AI-Skills --skill argocd` |
 | [`aws-cli`](skills/aws-cli/SKILL.md) | Operate AWS CLI v2 with IAM Identity Center SSO, OIDC/CI roles, and account-scoped S3/EC2/Lambda/IAM/CloudWatch workflows agents routinely mis-target. | `npx skills add alivirgo/Major-AI-Skills --skill aws-cli` |
-| [`azure-cli`](skills/azure-cli/SKILL.md) | Operate Azure CLI (az) with subscription-scoped ARM, managed identities, AKS/App Service/Key Vault workflows, and RBAC patterns agents mis-scope. | `npx skills add alivirgo/Major-AI-Skills --skill azure-cli` |
-| [`clickhouse`](skills/clickhouse/SKILL.md) | Design ClickHouse MergeTree ORDER BY and partitions; batch inserts; use projections and skip indexes; tune mutations, replication lag, and backups without treating it as OLTP. | `npx skills add alivirgo/Major-AI-Skills --skill clickhouse` |
-| [`consul`](skills/consul/SKILL.md) | Operate HashiCorp Consul service discovery, health checks, KV (non-secrets), ACLs, and Connect intentions; keep odd-sized Raft quorums and never store passwords in KV. | `npx skills add alivirgo/Major-AI-Skills --skill consul` |
+| [`azure-cli`](skills/azure-cli/SKILL.md) | Operate Azure resources with az, verify tenant and subscription, troubleshoot RBAC and workload identity, preview Bicep deployments, and work with AKS, App Service, ACR, Storage, and Key Vault. | `npx skills add alivirgo/Major-AI-Skills --skill azure-cli` |
+| [`clickhouse`](skills/clickhouse/SKILL.md) | Design and troubleshoot ClickHouse MergeTree tables, batching, pruning, mutations, and replication using query plans and system tables. | `npx skills add alivirgo/Major-AI-Skills --skill clickhouse` |
+| [`consul`](skills/consul/SKILL.md) | Operate Consul service registration and discovery, health checks, ACLs, service mesh intentions, and Raft quorum. | `npx skills add alivirgo/Major-AI-Skills --skill consul` |
 | [`dbt`](skills/dbt/SKILL.md) | Build dbt models with refs, data tests, and generated documentation for version-controlled warehouse transformations. | `npx skills add alivirgo/Major-AI-Skills --skill dbt` |
 | [`dependabot-config`](skills/dependabot-config/SKILL.md) | Configure Dependabot update ecosystems, schedules, groups, and ignore rules in dependabot.yml. | `npx skills add alivirgo/Major-AI-Skills --skill dependabot-config` |
 | [`docker`](skills/docker/SKILL.md) | Build reproducible container images with BuildKit, wire Compose service graphs with real readiness gates, and debug networking, volumes, and layer-cache failures agents routinely miss. | `npx skills add alivirgo/Major-AI-Skills --skill docker` |
-| [`elasticsearch`](skills/elasticsearch/SKILL.md) | Design Elasticsearch mappings, aliases, and ILM; tune bulk ingest with backpressure; secure API auth; plan reindex cutovers and avoid mapping explosions, red shards, and restore index-name traps. | `npx skills add alivirgo/Major-AI-Skills --skill elasticsearch` |
+| [`elasticsearch`](skills/elasticsearch/SKILL.md) | Design Elasticsearch mappings and search queries, troubleshoot indexing and shards, and migrate versioned indices through aliases. | `npx skills add alivirgo/Major-AI-Skills --skill elasticsearch` |
 | [`fluxcd`](skills/fluxcd/SKILL.md) | Operate Flux GitOps with GitRepository, Kustomization, and HelmRelease pipelines; trace Ready conditions, suspend for incidents, and debug reconcile stalls agents routinely miss. | `npx skills add alivirgo/Major-AI-Skills --skill fluxcd` |
 | [`gcloud-cli`](skills/gcloud-cli/SKILL.md) | Operate gcloud with named configurations, ADC vs CLI auth, Workload Identity Federation, and project-scoped GKE/Cloud Run/GCS workflows agents mis-target. | `npx skills add alivirgo/Major-AI-Skills --skill gcloud-cli` |
 | [`github-actions`](skills/github-actions/SKILL.md) | Design least-privilege GitHub Actions with explicit permissions, OIDC to cloud, cache keys tied to lockfiles, and fork-safe workflows—avoid secret/OIDC footguns agents repeat. | `npx skills add alivirgo/Major-AI-Skills --skill github-actions` |
@@ -491,7 +491,7 @@ Install an exact skill with the command beside it. The Vercel CLI prompts for th
 
 | Skill | Description | Install |
 | --- | --- | --- |
-| [`3d-slicer`](skills/3d-slicer/SKILL.md) | Automate 3D Slicer research workflows with MRML, VTK/ITK, DICOM data, and Segment Editor. Use for software workflows, not clinical interpretation. | `npx skills add alivirgo/Major-AI-Skills --skill 3d-slicer` |
+| [`3d-slicer`](skills/3d-slicer/SKILL.md) | Automate 3D Slicer research workflows, check image geometry and segmentation alignment, and work with MRML scenes and exported labelmaps. | `npx skills add alivirgo/Major-AI-Skills --skill 3d-slicer` |
 | [`horos`](skills/horos/SKILL.md) | Configure Horos DICOM and PACS workflows, automate DCMTK transfers, and troubleshoot plugins without interpreting clinical findings. | `npx skills add alivirgo/Major-AI-Skills --skill horos` |
 | [`osirix`](skills/osirix/SKILL.md) | Configure OsiriX DICOM networking, database indexing, and hanging protocols for software workflows, not clinical interpretation. | `npx skills add alivirgo/Major-AI-Skills --skill osirix` |
 
@@ -499,7 +499,7 @@ Install an exact skill with the command beside it. The Vercel CLI prompts for th
 
 | Skill | Description | Install |
 | --- | --- | --- |
-| [`ableton-live`](skills/ableton-live/SKILL.md) | Automate Ableton Live sessions with Python MIDI Remote Scripts, Max for Live, AbletonOSC, and Link synchronization. | `npx skills add alivirgo/Major-AI-Skills --skill ableton-live` |
+| [`ableton-live`](skills/ableton-live/SKILL.md) | Work with Ableton Live sets, Max for Live and control surfaces, and troubleshoot clip launching, routing, Link, and export. | `npx skills add alivirgo/Major-AI-Skills --skill ableton-live` |
 | [`cubase`](skills/cubase/SKILL.md) | Configure Cubase MIDI Remote scripts, Expression Maps, and MixConsole workflows; investigate ASIO Guard and performance issues. | `npx skills add alivirgo/Major-AI-Skills --skill cubase` |
 | [`fl-studio`](skills/fl-studio/SKILL.md) | Script FL Studio MIDI controls, configure Patcher and mixer workflows, and troubleshoot automated rendering. | `npx skills add alivirgo/Major-AI-Skills --skill fl-studio` |
 | [`logic-pro`](skills/logic-pro/SKILL.md) | Automate Logic Pro MIDI with Scripter JavaScript, configure Audio Units, and troubleshoot CoreAudio or spatial-audio workflows. | `npx skills add alivirgo/Major-AI-Skills --skill logic-pro` |
@@ -509,7 +509,7 @@ Install an exact skill with the command beside it. The Vercel CLI prompts for th
 
 | Skill | Description | Install |
 | --- | --- | --- |
-| [`cloudflare-dns`](skills/cloudflare-dns/SKILL.md) | Manage Cloudflare DNS with correct proxy (orange/grey) mode, TTL cutovers, zone backups, and scoped API tokens—avoid mail/ACME breakage and mixed proxied-record traps. | `npx skills add alivirgo/Major-AI-Skills --skill cloudflare-dns` |
+| [`cloudflare-dns`](skills/cloudflare-dns/SKILL.md) | Manage Cloudflare DNS records and delegation with the cf CLI or API v4, and verify proxy status, mail routing, and DNS changes. | `npx skills add alivirgo/Major-AI-Skills --skill cloudflare-dns` |
 | [`omada-controller`](skills/omada-controller/SKILL.md) | Manage TP-Link Omada controller workflows with the REST OpenAPI, device adoption, and VLAN or VPN configuration. | `npx skills add alivirgo/Major-AI-Skills --skill omada-controller` |
 | [`wireguard`](skills/wireguard/SKILL.md) | Design WireGuard interfaces with cryptokey routing (AllowedIPs), PersistentKeepalive for NAT, and forwarding/NAT only when intended; debug handshake vs routing failures. | `npx skills add alivirgo/Major-AI-Skills --skill wireguard` |
 
@@ -544,7 +544,7 @@ Install an exact skill with the command beside it. The Vercel CLI prompts for th
 | [`comsol`](skills/comsol/SKILL.md) | Automate COMSOL models through Python, Java, or MATLAB integrations and diagnose solver-convergence issues. | `npx skills add alivirgo/Major-AI-Skills --skill comsol` |
 | [`duckdb`](skills/duckdb/SKILL.md) | Run embedded OLAP SQL on Parquet/CSV locally; configure memory and thread limits; attach remote files safely; export with COPY; avoid multi-writer locks and treating DuckDB as a production server database. | `npx skills add alivirgo/Major-AI-Skills --skill duckdb` |
 | [`great-expectations`](skills/great-expectations/SKILL.md) | Define Great Expectations suites and checkpoints to validate datasets and enforce pipeline data-quality checks. | `npx skills add alivirgo/Major-AI-Skills --skill great-expectations` |
-| [`huggingface-transformers`](skills/huggingface-transformers/SKILL.md) | Load Hub models with pinned revisions, run pipelines or AutoModel inference, apply chat templates correctly, and fine-tune with Trainer using current TrainingArguments (eval_strategy, safetensors). | `npx skills add alivirgo/Major-AI-Skills --skill huggingface-transformers` |
+| [`huggingface-transformers`](skills/huggingface-transformers/SKILL.md) | Load and evaluate Hugging Face Transformers models, verify tokenizer and chat-template behavior, and debug inference, generation, and memory issues. | `npx skills add alivirgo/Major-AI-Skills --skill huggingface-transformers` |
 | [`jupyter`](skills/jupyter/SKILL.md) | Build reproducible Jupyter notebooks, manage kernels and execution order, and parameterize runs with papermill. | `npx skills add alivirgo/Major-AI-Skills --skill jupyter` |
 | [`labview`](skills/labview/SKILL.md) | Automate LabVIEW dataflow and build workflows, integrate NI-DAQmx or VISA instruments, and diagnose hardware communication. | `npx skills add alivirgo/Major-AI-Skills --skill labview` |
 | [`matlab`](skills/matlab/SKILL.md) | Automate MATLAB and Simulink workflows with Python integration, parallel loops, and MEX compilation. | `npx skills add alivirgo/Major-AI-Skills --skill matlab` |
@@ -569,11 +569,11 @@ Install an exact skill with the command beside it. The Vercel CLI prompts for th
 
 | Skill | Description | Install |
 | --- | --- | --- |
-| [`adobe-after-effects`](skills/adobe-after-effects/SKILL.md) | Scaffold After Effects comps and expression rigs, queue Render Queue / AME jobs, and export Essential Graphics (.mogrt) with ExtendScript-safe patterns. | `npx skills add alivirgo/Major-AI-Skills --skill adobe-after-effects` |
-| [`adobe-premiere-pro`](skills/adobe-premiere-pro/SKILL.md) | Automate Premiere Pro sequences and markers via UXP/ExtendScript, exchange FCPXML/AAF/EDL, and queue Adobe Media Encoder jobs without baking secrets into projects. | `npx skills add alivirgo/Major-AI-Skills --skill adobe-premiere-pro` |
+| [`adobe-after-effects`](skills/adobe-after-effects/SKILL.md) | Edit After Effects compositions and expressions, automate ExtendScript tasks, and verify Render Queue, aerender, and Motion Graphics template handoffs. | `npx skills add alivirgo/Major-AI-Skills --skill adobe-after-effects` |
+| [`adobe-premiere-pro`](skills/adobe-premiere-pro/SKILL.md) | Edit and troubleshoot Adobe Premiere timelines, automate sequence markers with UXP, and prepare Premiere XML, AAF, EDL, or Adobe Media Encoder deliveries. | `npx skills add alivirgo/Major-AI-Skills --skill adobe-premiere-pro` |
 | [`davinci-resolve`](skills/davinci-resolve/SKILL.md) | Automate DaVinci Resolve media and timelines with its scripting API, build Fusion workflows, and configure render jobs. | `npx skills add alivirgo/Major-AI-Skills --skill davinci-resolve` |
 | [`final-cut-pro`](skills/final-cut-pro/SKILL.md) | Author valid FCPXML for Final Cut Pro, manage Library render caches, and drive Apple Compressor CLI delivers without inventing credentials. | `npx skills add alivirgo/Major-AI-Skills --skill final-cut-pro` |
-| [`remotion`](skills/remotion/SKILL.md) | Create React video compositions with Remotion, parameterize timelines with props, and configure CLI or server-side rendering. | `npx skills add alivirgo/Major-AI-Skills --skill remotion` |
+| [`remotion`](skills/remotion/SKILL.md) | Build React videos with Remotion, edit frame-based timelines, validate render props, and troubleshoot Studio, CLI, server, or Lambda renders. | `npx skills add alivirgo/Major-AI-Skills --skill remotion` |
 | [`vegas-pro`](skills/vegas-pro/SKILL.md) | Automate MAGIX VEGAS Pro timelines with ScriptPortal.Vegas C# scripting, batch region renders, and NVENC/OFX crash triage without inventing licenses. | `npx skills add alivirgo/Major-AI-Skills --skill vegas-pro` |
 
 ## windows

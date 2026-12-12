@@ -1,94 +1,62 @@
 ---
-title: "Ansible Configuration Management AI Skill Guide (GPT & Codex)"
-description: "Operational skill for GPT/Codex to generate idempotent playbooks, FQCN roles, requirements.yml pins, check/diff CI gates, and vault-safe variable layouts."
+title: "Ansible local convergence test"
+description: "Use Ansible 15.1.0 to validate a template, preview a change, and check that a second apply converges."
 category: "Infrastructure Automation"
-tags: ["ansible", "playbooks", "roles", "collections", "check-mode", "gpt-codex", "vault"]
+tags: ["ansible", "playbooks", "check-mode", "idempotency", "templates"]
 ---
 
-# Ansible Configuration Management AI Skill Guide (GPT & Codex)
+# Ansible local convergence test
 
-## Overview & Engine Architecture
+Run this in a disposable project directory on a supported Ansible controller. Create `templates/` and `out/`. The example uses only built-in modules and writes one JSON file under the project. It requires Python on the local managed host, which is the same machine as the controller in this example.
 
-GPT/Codex acts as an **Infrastructure Automation Engineer**: emit **FQCN playbooks**, **role scaffolds**, **pinned `requirements.yml`**, and **CI check/diff validators**—never plaintext secrets.
+Save as `site.yml`:
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                 Ansible automation stack                    │
-│  requirements.yml → galaxy install → syntax-check           │
-│  playbook --check --diff → apply with serial                │
-│  vaulted group_vars only (password via CI secret mount)     │
-└─────────────────────────────────────────────────────────────┘
-```
-
+```yaml
 ---
+- name: Install local service settings
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+    listen_port: 8080
 
-## Operational Capabilities & Agent Directives
+  tasks:
+    - name: Check the requested port
+      ansible.builtin.assert:
+        that:
+          - listen_port is integer
+          - listen_port >= 1
+          - listen_port <= 65535
+        fail_msg: "listen_port must be an integer from 1 to 65535"
 
-1. Generate roles with `tasks/`, `handlers/`, `templates/`, `defaults/`—not flat shell scripts.
-2. Emit FQCN modules only; flag bare `shell:` without `changed_when`/`creates`.
-3. Always include `requirements.yml` with version constraints alongside new collections.
-4. Script CI: `ansible-playbook --syntax-check` then `--check --diff` against a non-prod inventory.
-5. Never emit vault passwords, AWS keys, or `ansible_password` literals—use env / vault file paths.
-
----
-
-## Production Python: always-changed shell auditor
-
-```python
-"""Fail CI if command/shell tasks lack idempotency guards."""
-from __future__ import annotations
-
-import sys
-from pathlib import Path
-
-import yaml
-
-GUARDS = ("changed_when", "creates", "removes")
-
-
-def tasks_from(node):
-    if isinstance(node, dict):
-        if "tasks" in node:
-            yield from node["tasks"] or []
-        for v in node.values():
-            yield from tasks_from(v)
-    elif isinstance(node, list):
-        for item in node:
-            yield from tasks_from(item)
-
-
-def main(path: Path) -> None:
-    doc = yaml.safe_load(path.read_text(encoding="utf-8"))
-    bad = []
-    for t in tasks_from(doc):
-        if not isinstance(t, dict):
-            continue
-        uses = any(k in t for k in ("ansible.builtin.shell", "ansible.builtin.command", "shell", "command"))
-        if uses and not any(g in t for g in GUARDS):
-            bad.append(t.get("name", "<unnamed>"))
-    if bad:
-        print("missing idempotency guards:", bad)
-        raise SystemExit(1)
-    print("shell/command idempotency OK")
-
-
-if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    - name: Install validated settings
+      ansible.builtin.template:
+        src: settings.json.j2
+        dest: "{{ playbook_dir }}/out/service.json"
+        mode: "0644"
+        validate: "{{ ansible_playbook_python | quote }} -m json.tool %s"
 ```
 
----
+Save as `templates/settings.json.j2`:
 
-## Technical Troubleshooting Matrix
+```jinja2
+{
+  "listen_port": {{ listen_port | to_json }}
+}
+```
 
-| Signature | Automation check | Fix |
-| :--- | :--- | :--- |
-| Always-changed recap | Auditor lists task names | Add `changed_when` or switch module |
-| Module missing in CI | Galaxy install step absent | Pin + install `requirements.yml` |
-| Vault fail in pipeline | Password file not mounted | CI secret → `--vault-password-file` |
-| Check mode false green | Registered-var when clauses | Document; add integration apply job |
+```sh
+ansible-playbook -i localhost, site.yml --syntax-check
+ansible-playbook -i localhost, site.yml --check --diff
+ansible-playbook -i localhost, site.yml
+ansible-playbook -i localhost, site.yml
+```
 
----
+On a fresh fixture, the preview predicts one changed task and leaves `out/service.json` absent. The first apply installs it. The second apply reports `changed=0`. To exercise the validator, introduce a JSON syntax error in the template, run a real apply, and confirm it fails while the installed file stays intact. The staged filename is substituted for `%s`. Ansible invokes the validator directly, so shell pipes and redirections in `validate` do not work. [Template module](https://docs.ansible.com/projects/ansible-core/2.22/collections/ansible/builtin/template_module.html)
 
-## Agent Operational Directive
+## Adapt the test to a real role
 
-> **MANDATORY**: Emit FQCN, idempotent roles with handlers, pinned collections, and check/diff gates. Never hardcode vault passwords or cloud credentials.
+Use a target with the same connection type, service package, validation binary, and privilege escalation as the deployment. Test the full handler path when the config changes, then run an unchanged apply and verify there is no reload. Validate service-wide configuration with a command that can read the complete candidate or an isolated configuration tree. A syntax check on a single fragment cannot catch interactions with the rest of the service configuration.
+
+When core 2.22 is the first upgrade since 2.18 or earlier, test templating and conditionals under the current engine. Fix the source types and expressions that relied on implicit coercion. Keep a small staging run with the same variables and collections as the job. [Ansible porting guides](https://docs.ansible.com/projects/ansible/15/porting_guides/core_porting_guides.html)

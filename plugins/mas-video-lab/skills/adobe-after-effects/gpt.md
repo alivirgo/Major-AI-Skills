@@ -1,92 +1,35 @@
 ---
-title: "Adobe After Effects Motion Graphics AI Skill Guide (GPT & Codex)"
-description: "Operational skill for GPT/Codex to emit ES3 ExtendScript comp builders, expression rigs, Render Queue/AME handoff, and mogrt export helpers."
+title: "After Effects frame-based ExtendScript"
+description: "Add a short title to a scratch comp using ExtendScript and explicit frame timing."
 category: "Motion Graphics Automation"
 tags: ["after-effects", "extendscript", "render-queue", "mogrt", "gpt-codex"]
 ---
 
-# Adobe After Effects Motion Graphics AI Skill Guide (GPT & Codex)
+# Add a title for the first second
 
-## Overview & Engine Architecture
+Select a scratch composition that is at least one second long. Save this as a JSX file and run it through **File > Scripts > Run Script File**. The title is placed on a new text layer.
 
-GPT/Codex acts as a **Motion Pipeline Engineer**: emit **ES3 JSX**, **expression libraries**, **RQ/AME queue scripts**, and **mogrt packaging helpers** with graceful template fallbacks.
+~~~javascript
+(function () {
+    var comp = app.project && app.project.activeItem;
+    if (!(comp instanceof CompItem) || comp.duration < 1) {
+        throw new Error("Select a composition at least one second long.");
+    }
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                 AE automation stack                           │
-│  Comp scaffold → null/parent rig → expressions                │
-│  RenderQueue / queueInAME → OutputModule paths                │
-│  Essential Graphics → exportAsMotionGraphicsTemplate          │
-└─────────────────────────────────────────────────────────────┘
-```
+    var frameCount = Math.floor(1 / comp.frameDuration);
+    app.beginUndoGroup("Add title");
+    try {
+        var layer = comp.layers.addText("Field Notes");
+        layer.name = "Opening title";
+        layer.startTime = 0;
+        layer.inPoint = 0;
+        layer.outPoint = frameCount * comp.frameDuration;
+    } finally {
+        app.endUndoGroup();
+    }
+}());
+~~~
 
----
+Check an interior frame and the first frame at the out point. The out point is exclusive. At fractional rates this example rounds down to a complete frame. Use the same rounding rule when matching a cut list. [Layer scripting reference](https://ae-scripting.docsforadobe.dev/layer/layer/)
 
-## Operational Capabilities & Agent Directives
-
-1. **Always emit ES3** for `.jsx` consumed by AE (`var`, `function`, no `let`/`=>`/`` ` ``).
-2. **Validate `CompItem`** before `renderQueue.items.add`.
-3. **Parameterize** output directories and template names; never assume a named H.264 template exists.
-4. **mogrt**: only expose Checkbox / Color / Slider / Source Text; set `motionGraphicsTemplateName` before export.
-5. **Prefer `queueInAME(false)`** in farm docs so operators can adjust presets before encode starts.
-6. **No credentials** or licensed font binaries in generated repos.
-
----
-
-## Production Python: batch rename comps → JSX snippet generator
-
-```python
-"""Emit ES3 JSX that renames comps matching a prefix."""
-from __future__ import annotations
-
-from pathlib import Path
-
-
-def emit_rename_jsx(prefix: str, new_prefix: str) -> str:
-    # Keep output ES3-safe for ExtendScript
-    return f"""(function () {{
-  app.beginUndoGroup("Batch Rename Comps");
-  var prefix = "{prefix}";
-  var neu = "{new_prefix}";
-  var n = 0;
-  for (var i = 1; i <= app.project.numItems; i++) {{
-    var it = app.project.item(i);
-    if (it instanceof CompItem && it.name.indexOf(prefix) === 0) {{
-      it.name = neu + it.name.substring(prefix.length);
-      n++;
-    }}
-  }}
-  app.endUndoGroup();
-  alert("Renamed " + n + " comps");
-}})();
-"""
-
-
-if __name__ == "__main__":
-    Path("batch_rename_comps.jsx").write_text(
-        emit_rename_jsx("LT_", "LT_v2_"), encoding="utf-8"
-    )
-```
-
----
-
-## Technical Troubleshooting Matrix
-
-| Script signature | Check | Fix |
-| :--- | :--- | :--- |
-| Syntax error on `const` | Modern JS in JSX | Rewrite ES3 |
-| NEEDS_OUTPUT | Path missing ext | Force `.mov`/`.mp4` |
-| mogrt export false | Unsupported prop type | Gate with `canAddToMotionGraphicsTemplate` |
-| AME starts immediately | `queueInAME(true)` | Use `false` for operator review |
-
----
-
-## Agent Operational Directive
-
-> **MANDATORY**: ES3 only for AE JSX; undo groups; explicit output paths with extensions; local template fallbacks; no secrets or unlicensed fonts.
----
-
-## Source anchors
-
-- [AE Scripting — Render Queue](https://ae-scripting.docsforadobe.dev/renderqueue/renderqueue/)
-- [Adobe Help — scripts & mogrt APIs](https://helpx.adobe.com/after-effects/using/scripts.html)
+For headless rendering, prefer `aerender` against a saved project and known comp name. If the job relies on studio templates, verify they exist on the render worker before running a long sequence. [Adobe automated rendering](https://helpx.adobe.com/after-effects/using/automated-rendering-network-rendering.html)

@@ -1,139 +1,77 @@
 ---
-title: "Dassault Systèmes SOLIDWORKS AI Skill Guide (GPT & Codex)"
-description: "Comprehensive operational skill specification for OpenAI GPT and Codex to automate, script, troubleshoot, and optimize Dassault Systèmes SOLIDWORKS API, COM Interop, Document Manager, and Task Scheduler."
+title: "SOLIDWORKS automation"
+description: "SOLIDWORKS Design 2027 VBA and COM examples for configuration-specific exports and property reporting."
 category: "3D Parametric CAD & Mechanical Design"
-tags: ["solidworks", "solidworks-api", "com-interop", "gpt-codex", "cad-automation", "document-manager"]
+tags: ["solidworks", "solidworks-api", "com-interop", "cad-automation", "document-manager"]
 ---
 
-# Dassault Systèmes SOLIDWORKS AI Skill Guide (GPT & Codex)
+# SOLIDWORKS automation
 
-## Overview & Engine Architecture
-Dassault Systèmes SOLIDWORKS provides an extensive Windows COM-based API supporting C#, VB.NET, C++, VBA, and Python. GPT/Codex acts as a Principal CAD Automation Engineer and API Architect, delivering **Python `win32com` automation scripts**, **compiled .NET Standalone Add-Ins**, **SOLIDWORKS Document Manager metadata processors**, and **batch Task Scheduler integrations**.
+Read [SKILL.md](SKILL.md) for release, configuration, and export checks.
 
-### Developer Platform & API Architecture
+## Export the active configuration to STEP
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                 SOLIDWORKS Developer Stack                  │
-│                                                             │
-│  API & Object Hierarchy                                     │
-│  ├── `ISldWorks` $\rightarrow$ `IModelDoc2` $\rightarrow$ `IPartDoc` / `IAssemblyDoc`│
-│  ├── `IFeatureManager`, `ISketchManager`, `ISelectionMgr`   │
-│  └── `IModelDocExtension` (Mass, SaveAs, Custom Properties) │
-│                                                             │
-│  Developer Interfaces                                       │
-│  ├── In-Process COM Add-Ins (`SwAddin` .NET Interface)      │
-│  ├── Out-of-Process Standalone Scripts (Python / C# EXEs)   │
-│  └── Document Manager API (Headless File I/O without CAD)   │
-└─────────────────────────────────────────────────────────────┘
-```
+Create a VBA macro in SOLIDWORKS and paste this into its module. Keep the default SOLIDWORKS and SOLIDWORKS Constant type-library references. Run it with the intended part or assembly and configuration active. Use a scratch copy for the first run because the macro clears the selection. Enter an absolute path to a new file in an existing folder.
 
----
+```vb
+Option Explicit
 
-## Batch & headless notes
+Sub main()
+    Dim app As SldWorks.SldWorks
+    Dim model As SldWorks.ModelDoc2
+    Dim extension As SldWorks.ModelDocExtension
+    Dim output As String
+    Dim errors As Long
+    Dim warnings As Long
+    Dim saved As Boolean
 
-- Document Manager API for metadata-only (separate license).
-- Always read `SaveAs3` error/warning VARIANT byref.
-- Task Scheduler: launch `sldworks.exe /m macro.swp` with dedicated log file.
+    Set app = Application.SldWorks
+    Set model = app.ActiveDoc
+    If model Is Nothing Then
+        MsgBox "Open a part or assembly first.", vbExclamation
+        Exit Sub
+    End If
+    If model.GetType <> swDocPART And model.GetType <> swDocASSEMBLY Then
+        MsgBox "The active document must be a part or assembly.", vbExclamation
+        Exit Sub
+    End If
 
-## Operational Capabilities & Agent Directives
+    output = Trim$(InputBox("Full destination path, including .step"))
+    If output = "" Then Exit Sub
+    If LCase$(Right$(output, 5)) <> ".step" Or Mid$(output, 2, 2) <> ":\" Then
+        MsgBox "Enter a full local path such as C:\Exports\bracket.step.", vbExclamation
+        Exit Sub
+    End If
+    If Len(Dir$(output, vbReadOnly Or vbHidden Or vbSystem Or vbDirectory)) > 0 Then
+        MsgBox "Choose a destination that does not exist.", vbExclamation
+        Exit Sub
+    End If
 
-1. **Python COM Automation**: Author clean, resilient scripts using `win32com.client` with explicit type marshalling (`VARIANT`, `VT_BYREF`) to automate solid modeling, feature extrusion, and assembly mates.
-2. **SOLIDWORKS Document Manager Integration**: Build lightweight, headless C#/Python tools using the Document Manager license key to read/write custom properties and BOM configurations without launching `sldworks.exe`.
-3. **FeatureManager Design Tree Traversal**: Programmatically traverse the feature tree using `model.FirstFeature()` and `feature.GetNextFeature()` to audit feature suppressed states, dimensions, and parent-child dependencies.
-4. **Automated Drawing Generation**: Author scripts to automatically create drawing sheets, instantiate standard 3-views and isometric projections, and attach associative BOM tables.
+    model.ClearSelection2 True
+    Set extension = model.Extension
+    saved = extension.SaveAs3(output, swSaveAsCurrentVersion, _
+                              swSaveAsOptions_Silent, Nothing, Nothing, errors, warnings)
+    If Not saved Or errors <> 0 Then
+        MsgBox "STEP export failed. Errors=" & errors & ", warnings=" & warnings, vbCritical
+        Exit Sub
+    End If
+    If Len(Dir$(output)) = 0 Then
+        MsgBox "SOLIDWORKS reported success, but the output file is missing.", vbCritical
+        Exit Sub
+    End If
 
----
-
-## Production Python Automation: Procedural Flanged Shaft Generator
-
-Execute this script via Python (`pip install pywin32`) to procedurally create a new SOLIDWORKS part document and build a flanged shaft using revolved boss and circular cutouts:
-
-```python
-"""
-SOLIDWORKS API: Procedural Flanged Shaft Generator
-Requires: pip install pywin32
-"""
-
-import sys
-import win32com.client
-
-def generate_flanged_shaft():
-    try:
-        sw_app = win32com.client.Dispatch("SldWorks.Application")
-        sw_app.Visible = True
-    except Exception as e:
-        print(f"Error connecting to SOLIDWORKS: {e}")
-        sys.exit(1)
-
-    # 1. Create New Part Document from Default Template
-    default_template = sw_app.GetUserPreferenceStringValue(7) # 7 = swUserPreferenceStringValue_e.swDefaultTemplatePart
-    model = sw_app.NewDocument(default_template, 0, 0, 0)
-    if not model:
-        print("Error: Could not create new part.")
-        sys.exit(1)
-
-    # 2. Select Front Plane & Insert Sketch
-    model_ext = model.Extension
-    model_ext.SelectByID2("Front Plane", "PLANE", 0, 0, 0, False, 0, None, 0)
-    sketch_mgr = model.SketchManager
-    sketch_mgr.InsertSketch(True)
-
-    # 3. Draw Revolving Profile (Dimensions in Meters: 0.05m = 50mm)
-    # Draw Centerline
-    sketch_mgr.CreateCenterLine(0, 0, 0, 0.15, 0, 0)
-    # Draw Stepped Profile
-    sketch_mgr.CreateLine(0, 0, 0, 0, 0.04, 0)
-    sketch_mgr.CreateLine(0, 0.04, 0, 0.03, 0.04, 0)
-    sketch_mgr.CreateLine(0.03, 0.04, 0, 0.03, 0.02, 0)
-    sketch_mgr.CreateLine(0.03, 0.02, 0, 0.15, 0.02, 0)
-    sketch_mgr.CreateLine(0.15, 0.02, 0, 0.15, 0, 0)
-    sketch_mgr.CreateLine(0.15, 0, 0, 0, 0, 0)
-
-    # 4. Create Revolved Boss Feature
-    feat_mgr = model.FeatureManager
-    # FeatureRevolve2: 6.28318 rad = 360 deg
-    revolve_feat = feat_mgr.FeatureRevolve2(
-        True, True, False, False, False, False, 0, 0, 6.283185, 0, False, False, 0.01, 0.01, 0, 0, 0, True, True, True
-    )
-
-    sketch_mgr.InsertSketch(True) # Close sketch
-    model.ViewZoomtofit2()
-    print("Flanged Shaft successfully modeled via SOLIDWORKS COM API!")
-
-if __name__ == "__main__":
-    generate_flanged_shaft()
+    MsgBox "Exported " & model.ConfigurationManager.ActiveConfiguration.Name & _
+           " to " & output & vbCrLf & "Warnings=" & warnings
+End Sub
 ```
 
----
+The macro uses the workstation's STEP settings. For a repeatable batch, pin those settings in a dedicated session, give each source/configuration pair its own output path, and log the raw save flags even when the call succeeds. Decode the flags against `swFileSaveError_e` and `swFileSaveWarning_e`. Run the first job with SOLIDWORKS visible so a modal prompt is easy to diagnose. Only close documents and instances the batch opened.
 
-## Technical Troubleshooting Matrix
+## Properties, mass, and COM
 
-| Issue & Failure Signature | Root Cause Analysis | Diagnostic & Resolution Pathway |
-| :--- | :--- | :--- |
-| **`TypeError: Parameter must be a VARIANT` in Python COM** | Calling a SOLIDWORKS API method that expects `out` parameters (e.g. `SaveAs3`, `GetMassProperties2`) with standard Python variables. | 1. Use `win32com.client.VARIANT` with `VT_BYREF | VT_I4` flags.<br>2. Alternatively, use early-bound COM wrappers generated via `makepy.py`. |
-| **Silent API Hang during Batch Script Execution** | SOLIDWORKS displayed a modal "Save Changes?" or "Missing Font" prompt dialog. | 1. Set `swApp.UserControl = False`.<br>2. Set `swApp.SetUserPreferenceToggle(swUserPreferenceToggle_e.swAutoSaveInterval, 0)`.<br>3. Suppress alerts with `swApp.CommandInProgress = True`. |
-| **Feature Creation Fails with Null Feature Return** | Selection manager mark mismatch (e.g. `SelectByID2` called without required Mark integer expected by the specific feature builder). | 1. Check API documentation for the specific feature method's required Selection Marks.<br>2. Clear selection with `model.ClearSelection2(True)` before re-selecting. |
-| **`Invalid COM Object` after Model Close** | Retaining and calling methods on a released `IModelDoc2` pointer after closing the document. | Set `model = None` immediately after `swApp.CloseDoc(title)` to release the COM handle. |
+- Read document-level properties with `model.Extension.CustomPropertyManager("")` and configuration properties with `CustomPropertyManager(configName)`. For a report, keep the raw expression and evaluated value distinct. With `Get6`, inspect the result and resolution flag. Use fresh evaluation when the job requires it and verify or restore the active configuration afterwards. Change only the field and scope requested, and check the write result before saving.
+- For mass, use the model extension's mass-property API after checking materials, density overrides, suppressed components, and the active configuration. Name the units in the report. Convert length from metres only where the API supplies metres, and keep mass in kilograms where the API supplies kilograms.
+- In Python, verify which binding pywin32 is actually using. Late binding can use explicitly typed by-reference VARIANTs for COM out arguments. Generated wrappers can expose out values as returns, so inspect their signature before copying the late-binding call. If a worker thread initializes COM, release its interfaces and uninitialize COM on that thread when finished.
+- If a recorded macro fails on another part, check the selected object and the method's required selection mark. A literal plane name, screen pick, or face index from the recording can point elsewhere in a translated template or revised model. Check the selection result before creating the feature.
 
----
-
-## Command Line Syntax & Batch Processing
-
-```bash
-# Windows CLI: Execute Python Script against SOLIDWORKS
-python "C:\Pipeline\generate_shaft.py"
-
-# Batch Convert CAD Files via SOLIDWORKS Task Scheduler
-"C:\Program Files\SOLIDWORKS Corp\SOLIDWORKS\swtaskscheduler.exe"
-```
-
-### Essential File Locations
-- **Windows User Settings**: `%APPDATA%\SolidWorks\SolidWorks 20XX`
-- **SOLIDWORKS Installation Root**: `C:\Program Files\SOLIDWORKS Corp\SOLIDWORKS`
-- **Task Scheduler Logs**: `%APPDATA%\SolidWorks\SOLIDWORKS 20XX\TaskScheduler\logs`
-
----
-
-## Agent Operational Directive
-> **MANDATORY**: When scripting the SOLIDWORKS API in Python, remember that all internal geometric units are **Meters (m)** and **Radians (rad)**. Pass by-reference parameters using `win32com.client.VARIANT` to prevent COM type errors.
+[SaveAs3 API](https://help.solidworks.com/2026/english/api/sldworksapi/SolidWorks.Interop.sldworks~SolidWorks.Interop.sldworks.IModelDocExtension~SaveAs3.html?format=P&value=) · [2027 API changes](https://help.solidworks.com/2027/english/api/sldworksapi/ReleaseNotes-sldworksapi.html)
