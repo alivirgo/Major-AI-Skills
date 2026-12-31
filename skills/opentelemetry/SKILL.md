@@ -1,6 +1,6 @@
 ---
 name: opentelemetry
-description: "Instrument services with OpenTelemetry traces, metrics, and logs; configure collectors and diagnose context propagation."
+description: "Instrument services with OpenTelemetry traces, metrics and logs. Test OTLP collection, trace propagation and exporter failures."
 category: devops
 risk: safe
 source: self
@@ -10,128 +10,62 @@ tags: ["opentelemetry", "otel", "tracing", "metrics", "observability", "collecto
 tools: ["claude", "cursor", "gemini", "codex"]
 ---
 
-# OpenTelemetry Observability AI Skill Guide
+# OpenTelemetry
 
-## Overview
+Start with one request that you can identify at both ends of a service call. Record the SDK version, service name, signal, exporter protocol, Collector distribution and destination. The example targets the core Collector 0.167.0. That release removed the Jaeger receiver and Zipkin receiver and exporter from core. Check the installed distribution's components before reusing an older configuration. [Collector releases](https://github.com/open-telemetry/opentelemetry-collector-releases/releases)
 
-OpenTelemetry (OTel) is a vendor-neutral standard for **traces**, **metrics**, and **logs**. Applications use language SDKs/APIs; the **OpenTelemetry Collector** receives, processes, and exports telemetry to backends (Jaeger, Prometheus, cloud APM). Agents should prioritize correct context propagation and low-cardinality attributes over dumping every field into spans.
+## Prove the local trace path
 
-```
-App SDK (traces/metrics/logs)
-        |
-        | OTLP
-        v
-OTel Collector (receivers -> processors -> exporters)
-        |
-        +--> Tempo/Jaeger (traces)
-        +--> Prometheus/Mimir (metrics)
-        +--> Loki/ELK (logs)
-```
-
-## When to use
-
-- Adding instrumentation to HTTP/gRPC clients and servers
-- Designing Collector pipelines and sampling strategies
-- Debugging missing spans, broken trace IDs, or cardinality explosions
-- Standardizing attributes (`service.name`, `deployment.environment`)
-
-## Operational directives
-
-1. Always set `service.name` (and ideally `service.version`) via resource attributes.
-2. Propagate W3C Trace Context (`traceparent`) across process boundaries.
-3. Prefer semantic conventions for HTTP, DB, messaging attributes.
-4. Sample thoughtfully in production - head sampling or tail sampling in Collector.
-5. Avoid high-cardinality labels (raw user IDs, unbounded URLs) on metrics.
-
-## Concrete examples
-
-### Collector pipeline sketch
+Save this as `local.yaml` and run `otelcol validate --config=local.yaml` followed by `otelcol --config=local.yaml`. Use a local process for this example. Container loopback belongs to the container. Detailed debug output can include every attribute, so use only synthetic traffic here.
 
 ```yaml
 receivers:
   otlp:
     protocols:
-      grpc:
       http:
-processors:
-  batch: {}
-  memory_limiter:
-    check_interval: 1s
-    limit_mib: 512
+        endpoint: 127.0.0.1:4318
 exporters:
-  otlp/tempo:
-    endpoint: tempo:4317
-    tls: { insecure: true }
-  prometheus:
-    endpoint: 0.0.0.0:8889
+  debug:
+    verbosity: detailed
 service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [memory_limiter, batch]
-      exporters: [otlp/tempo]
-    metrics:
-      receivers: [otlp]
-      processors: [memory_limiter, batch]
-      exporters: [prometheus]
+      exporters: [debug]
 ```
 
-### Node.js manual span sketch
+From a second terminal run this Python 3 probe. It sends one sampled span without an application SDK.
 
-```javascript
-const { trace } = require("@opentelemetry/api");
-const tracer = trace.getTracer("api");
+```python
+import json
+import secrets
+import time
+from urllib.request import Request, urlopen
 
-async function createOrder(req) {
-  return tracer.startActiveSpan("createOrder", async (span) => {
-    span.setAttribute("order.items", req.items.length);
-    try {
-      const id = await saveOrder(req);
-      span.setAttribute("order.id", id);
-      return id;
-    } catch (err) {
-      span.recordException(err);
-      span.setStatus({ code: 2, message: String(err) });
-      throw err;
-    } finally {
-      span.end();
-    }
-  });
+end = time.time_ns()
+span = {
+    "traceId": secrets.token_hex(16),
+    "spanId": secrets.token_hex(8),
+    "name": "local-probe",
+    "flags": 1,
+    "startTimeUnixNano": str(end - 1_000_000),
+    "endTimeUnixNano": str(end),
 }
+payload = {"resourceSpans": [{"scopeSpans": [{"spans": [span]}]}]}
+request = Request("http://127.0.0.1:4318/v1/traces",
+                  data=json.dumps(payload).encode(),
+                  headers={"Content-Type": "application/json"})
+with urlopen(request, timeout=5) as response:
+    print(response.status, response.read(), span["traceId"])
 ```
 
-### Propagation check
+Expect HTTP 200. Inspect any `partialSuccess` details and find the printed trace ID next to `local-probe` in the Collector log. This isolates the receiver and local pipeline. To test delivery, add the intended exporter to the same pipeline and look up a new ID in the backend. [Collector configuration](https://opentelemetry.io/docs/collector/configuration/) · [OTLP](https://opentelemetry.io/docs/specs/otlp/)
 
-```bash
-# Expect traceparent on outbound calls; verify backend shows one trace ID
-curl -sI https://api.example.com/health | tr -d '\r' | grep -i trace
-```
+## Follow a real request
 
-## Common failure modes
+- **Nothing arrives.** Check HTTP versus gRPC. OTLP/HTTP uses signal paths such as `/v1/traces`. The signal-specific HTTP endpoint should include the path. Check sampling, SDK startup order and flush on short jobs.
+- **The trace splits at the next service.** Inspect outgoing `traceparent` and incoming extraction. Verify that the downstream server span uses the same trace ID and the outgoing client span as parent. For queued work, propagate context in message metadata and inspect links for batched consumers.
+- **Local traces work but the backend is empty.** Compare accepted spans, exporter failures and queue depth over the same interval. Check destination, TLS, tenant and time filters. Tail sampling needs the spans for one trace routed to the same decision maker.
+- **Metrics or logs are missing.** Add an enabled pipeline for each signal and a compatible exporter. Use route templates and bounded dimensions for metrics. Keep request IDs in logs or traces. Check that logs written inside an active span carry its trace and span IDs.
 
-| Symptom | Cause | Fix |
-| :--- | :--- | :--- |
-| Orphan spans | Missing propagation | Inject/extract TraceContext |
-| Huge bills / load | Over-instrumentation | Sample; drop noisy spans |
-| Useless metrics | High cardinality | Bound label sets |
-| No data in backend | Exporter endpoint/TLS | Collector logs; otel-debug |
-
-## Best practices
-
-1. Auto-instrument frameworks first; add manual spans at business boundaries.
-2. Keep Collector config in Git; use processors for redaction (PII scrubbing).
-3. Correlate logs with `trace_id` / `span_id` fields.
-4. Define SLOs from RED/USE metrics derived from OTel, not ad-hoc counters only.
-
-## Limitations
-
-- Spec and semantic conventions evolve - pin SDK versions.
-- Logs signal maturity varies by language; confirm SDK support.
-- OTel does not replace on-call process or runbooks.
-
-## Related skills
-
-- `kubernetes` - sidecars/DaemonSets for Collector deployment
-- `elasticsearch` - log backend often paired with traces
-- `docker` - local Collector + app compose stacks
-- `nginx-hardening` - edge headers and tracing passthrough
+For a manual span, make it active around the work, record errors and end it in a finally block. Check existing framework instrumentation first to avoid double-counting a request.

@@ -1,36 +1,48 @@
 ---
-title: "Temporal AI Skill Guide (GPT & Codex)"
-description: "GPT/Codex Temporal workflow/activity codegen with timeouts, patched() stubs, and replay-test harness hooks."
+title: "Temporal worker tests"
+description: "Exercise a TypeScript reservation workflow and replay saved histories."
 category: "Development / Orchestration"
 tags: ["temporal", "typescript", "replay", "gpt-codex"]
 ---
 
-# Temporal AI Skill Guide (GPT & Codex)
+# Reservation workflow in TypeScript
 
-## Directives
-
-1. Split `workflows.ts` (deterministic) from `activities.ts` (I/O).
-2. Every `proxyActivities` block includes `startToCloseTimeout` and retry policy.
-3. Emit `workflow.patched("name")` when changing command sequence in existing workflows.
-4. Activities accept `idempotencyKey` derived from workflow/activity IDs.
-
----
-
-## Replay test hook (sketch)
+Save this as `workflows.ts`. The interface describes the Activity the worker must register under `reserve`. Pass a stable reservation key from the caller. A retry receives the same arguments.
 
 ```typescript
-// In CI: Worker.runReplayHistories(historiesFromProdSample)
-// Fail build on NonDeterminismError
+import { proxyActivities } from "@temporalio/workflow";
+
+type Reservation = { key: string; sku: string; quantity: number };
+interface Inventory {
+  reserve(input: Reservation): Promise<string>;
+}
+
+const { reserve } = proxyActivities<Inventory>({
+  startToCloseTimeout: "10 seconds",
+  scheduleToCloseTimeout: "1 minute",
+  retry: { maximumAttempts: 4 },
+});
+
+export async function reserveLine(line: Reservation): Promise<string> {
+  return reserve(line);
+}
 ```
 
----
+Register the workflow module and a test implementation of `reserve` on the same task queue. Have the test Activity insert a reservation into a keyed store and throw a retryable error immediately after its first insert. On retry, return the stored ID. Assert two attempts, one row, and the original ID as the Workflow result. Also try two distinct lines in one order to catch an overly broad key.
 
-## Agent Operational Directive
+For a replay test in a CommonJS test project, load an exported history with the SDK worker. The module must export the workflow type recorded in that history.
 
-> **MANDATORY**: Generated workflows must not import network/DB clients directly.
+```typescript
+import { Worker } from "@temporalio/worker";
+import { readFile } from "node:fs/promises";
 
----
+export async function replay(path: string) {
+  const history = JSON.parse(await readFile(path, "utf8"));
+  await Worker.runReplayHistory(
+    { workflowsPath: require.resolve("./workflows") },
+    history,
+  );
+}
+```
 
-## Sources
-
-- [Temporal safe deployments](https://docs.temporal.io/develop/safe-deployments)
+Replay checks compatibility with past commands. Exercise the Activity retry separately because replay reads recorded outcomes. [Worker API](https://typescript.temporal.io/api/classes/worker.Worker)

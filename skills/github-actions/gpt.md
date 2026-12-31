@@ -1,53 +1,16 @@
 ---
-title: "GitHub Actions CI/CD AI Skill Guide (GPT & Codex)"
-description: "Operational skill for GPT/Codex to generate workflow YAML, OIDC trust snippets, cache-key helpers, and fork-safe condition templates."
+title: "GitHub Actions deployment checks"
+description: "Check reusable workflow inputs, OIDC permissions and deployment concurrency."
 category: "CI/CD Automation"
 tags: ["github-actions", "gpt-codex", "oidc", "reusable-workflows", "ci"]
 ---
 
-# GitHub Actions CI/CD AI Skill Guide (GPT & Codex)
+# Trace a reusable deployment
 
-## Overview & Engine Architecture
+Start from the caller's `jobs.<job>.uses`. Resolve its ref and open the called workflow at that revision. Check that it declares `on.workflow_call` and that inputs have matching types. Pass just the secrets named by that contract. A nested call needs its own secret mapping.
 
-GPT/Codex acts as a **CI Platform Automation Engineer**: scaffold **workflows**, **composite actions**, **matrix generators**, and **policy linters** that reject missing `permissions` and fork-unsafe OIDC patterns.
+If the callee exchanges an OIDC token, permit the exchange at the caller and the job that performs it. A callee cannot elevate permissions it received. Compare the provider's audience, subject and workflow restrictions with the actual job context. An environment can change the subject used for a branch build.
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                 Actions codegen                             │
-│  workflow template → permissions linter → OIDC deploy job   │
-│  cache key = hashFiles('**/package-lock.json')              │
-└─────────────────────────────────────────────────────────────┘
-```
+Use a dedicated deployment concurrency group per environment. Decide how to handle a newer release when the previous one has already changed external state. An interrupted migration needs a recovery path.
 
----
-
-## Operational Capabilities & Agent Directives
-
-1. **Always emit top-level or job `permissions`** when workflow uses checkout + PR comments + OIDC.
-2. **Template fork guard**: `if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository`.
-3. **Generate AWS trust policy JSON** with `StringEquals` on `token.actions.githubusercontent.com:sub`.
-4. **Never codegen `pull_request_target` + checkout@PR head** without explicit security review block comment.
-5. **Pin third-party actions to SHA** in deploy templates.
-
----
-
-## Production snippet: reusable OIDC caller
-
-```yaml
-jobs:
-  call-deploy:
-    if: github.ref == 'refs/heads/main'
-    permissions:
-      id-token: write
-      contents: read
-    uses: org/platform/.github/workflows/deploy.yml@main
-    with:
-      environment: production
-    secrets: inherit
-```
-
----
-
-## Agent Operational Directive
-
-> **MANDATORY**: Lint generated workflows for `id-token: write` on OIDC jobs and fork guards on cloud steps. Never output static AWS access keys.
+Test a pull request, a trusted branch build and a staging deployment. Record the checked-out SHA and artifact digest for each. Confirm only the intended job can reach the staging provider. [Reusable workflows](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows)

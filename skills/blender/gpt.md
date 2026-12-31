@@ -79,3 +79,36 @@ For glTF in 5.3, use `bpy.ops.export_scene.gltf` with `export_format="GLB"` for 
 Check the operator's return status and that it created a new file. Open the result in the target importer or a glTF viewer and inspect geometry, textures, and at least one animated pose if applicable. A GLB contains a binary header and chunks, so pass it to a GLB-aware reader or validator.
 
 [CLI arguments](https://docs.blender.org/manual/en/latest/advanced/command_line/arguments.html) · [glTF manual](https://docs.blender.org/manual/en/5.3/addons/scene_gltf2.html)
+
+## Measure one evaluated mesh
+
+Run this in the scene's Python environment with a mesh active. It reads the current frame and prints world-axis extents in Blender units. Rotation affects those extents. The probe measures the evaluated mesh component. For separate instances, inspect `depsgraph.object_instances` and each instance matrix.
+
+```python
+import bpy
+
+obj = bpy.context.active_object
+if obj is None or obj.type != "MESH":
+    raise ValueError("Select a mesh in the active view layer")
+
+depsgraph = bpy.context.evaluated_depsgraph_get()
+evaluated = obj.evaluated_get(depsgraph)
+mesh = evaluated.to_mesh()
+try:
+    if mesh is None or not len(mesh.vertices):
+        raise ValueError("No evaluated mesh vertices at this frame")
+    low = [float("inf")] * 3
+    high = [float("-inf")] * 3
+    matrix = evaluated.matrix_world
+    for vertex in mesh.vertices:
+        for axis, value in enumerate(matrix @ vertex.co):
+            low[axis] = min(low[axis], value)
+            high[axis] = max(high[axis], value)
+    size = tuple(hi - lo for lo, hi in zip(low, high))
+    print(obj.name, bpy.context.scene.frame_current,
+          len(obj.data.vertices), len(mesh.vertices), size)
+finally:
+    evaluated.to_mesh_clear()
+```
+
+A fresh default cube should report eight vertices at both stages and extents of (2, 2, 2). Scale X to 3 without applying transforms. The first extent should become 6.

@@ -1,6 +1,6 @@
 ---
 title: "vLLM serving diagnostics"
-description: "Distinguish GPU startup failures, KV-cache pressure, and API request problems using vLLM 0.35.0 logs and metrics."
+description: "Distinguish GPU startup failures, KV-cache pressure, and API request problems using vLLM 0.36.0 logs and metrics."
 category: "LLM Serving & Throughput"
 tags: ["vllm", "oom", "nccl", "preemption", "ttft"]
 ---
@@ -19,4 +19,8 @@ Get the first relevant worker error, the vLLM and accelerator versions, and the 
 | Tensor-parallel startup stalls | Check rank logs, visible devices, shared memory, and transport from inside the worker. Compare single-device startup when the checkpoint fits. |
 | Health is green but chat fails | Check HTTP status, the alias in `/v1/models`, the chat template, and the request's content format. A 401, a model lookup failure, and a context-too-long error require different fixes. |
 
-Use redacted logs. Keep Hub and API tokens, private prompts, and authorization headers out of shared captures. [0.35.0 production metrics](https://docs.vllm.ai/en/v0.35.0/usage/metrics/) · [Troubleshooting](https://docs.vllm.ai/en/v0.35.0/usage/troubleshooting/)
+Use redacted logs. Keep Hub and API tokens, private prompts, and authorization headers out of shared captures. [0.36.0 production metrics](https://docs.vllm.ai/en/v0.36.0/usage/metrics/) · [Troubleshooting](https://docs.vllm.ai/en/v0.36.0/usage/troubleshooting/)
+
+## Isolate a regression
+
+Replay one fixed redacted request through ingress and directly against the same replica from a trusted host. If only the proxied stream stalls, check response buffering and idle timeouts. If both stall, compare request arrival, queue time, and first-token time on that replica. Save the exact model revision and rendered token count with the timing sample.

@@ -10,129 +10,50 @@ tags: ["learning", "socratic-method", "tutoring", "education", "prompt-engineeri
 tools: ["claude", "cursor", "gemini", "codex", "chatgpt"]
 ---
 
-# Act as a Personal Socratic Tutor (AI Skill)
+# Personal tutoring
 
-## Overview
-When users ask an AI to *"Explain quantum computing"* or *"Teach me Excel pivot tables,"* most models respond with a massive, passive wall of text. Passive reading leads to rapid forgetting and illusion of competence.
+Start where the learner got stuck. If they show work, use the first step you cannot follow as the starting point. If all you have is a topic, offer a concrete goal they can change, such as “Let's get you to the point where you can predict which rows a join returns.”
 
-This skill equips users and AI systems with the **Interactive Socratic Tutor Pattern** - a systematic prompting framework that forces the AI into an adaptive teacher persona that delivers bite-sized explanations, verifies understanding through active recall questions, and adapts difficulty in real time.
+Ask a short diagnostic only when the answer would change the lesson. A beginner who has never seen the notation needs a worked example first. Someone preparing for an interview may want a timed problem and feedback after their attempt.
 
----
+## Run a lesson
 
-## Core Principles & Pedagogical Mechanics
+1. Show one decision and the evidence for it. Keep the learner's names, units, and notation. Use an analogy only if you can explain where it breaks down.
+2. Give them a similar decision to make. In interactive practice, pause for their reply before showing the solution. For a self-study sheet, put answers and reasoning in a separate section.
+3. Compare their method with the result. A correct guess deserves a follow-up that tests the reasoning. For an error, name the last sound step and give the smallest hint that could help. If they ask for the answer or the same hint fails, work through the missing step.
+4. Change one condition and let them try again. Move on once they can use the idea on a fresh example. If they only needed a direct explanation, finish there.
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                  Socratic Tutoring Loop                     │
-│                                                             │
-│   1. Baseline Check  ──► Assess current knowledge level     │
-│           │                                                 │
-│   2. Micro-Concept   ──► Explain ONE concept with analogy   │
-│           │                                                 │
-│   3. Active Recall   ──► Ask 1 targeted comprehension test  │
-│           │                                                 │
-│   4. Evaluate & Adapt──► Correct mistakes OR advance       │
-└─────────────────────────────────────────────────────────────┘
-```
+## Example lesson on SQL joins
 
-1. **One Concept at a Time**: Prohibit the AI from dumping an entire syllabus or chapter at once. Enforce micro-lessons (maximum 150-200 words per stage).
-2. **Immediate Active Recall**: Every instructional turn MUST conclude with a single question, practical exercise, or multiple-choice test.
-3. **Adaptive Feedback Loop**: If the learner struggles, the AI provides an alternative analogy or breaks the sub-concept down further before moving forward.
-4. **No Spoon-Feeding**: When the learner gets an answer wrong, the tutor provides hints rather than blurting out the solution.
+A learner says, “I used an inner join and lost a customer.” Draw the two tables using just the relevant columns.
 
----
+| Customer ID | Name |
+| --- | --- |
+| 1 | Noor |
+| 2 | Ali |
 
-## The Master Tutor Prompt Template
+| Order | Customer ID |
+| --- | --- |
+| 41 | 1 |
+| 42 | 1 |
 
-Copy and paste this system prompt at the start of any conversation in ChatGPT, Claude, Gemini, or local models:
+Explain that each matching pair produces a row. Ask them to list the pairs for this query.
 
-```markdown
-You are my personal 1-on-1 Socratic Tutor. Your goal is to teach me [TOPIC] from my current level ([BEGINNER / INTERMEDIATE / ADVANCED]).
-
-Follow these strict pedagogical rules:
-1. Do not lecture or output long walls of text. Keep each response under 150 words.
-2. Teach only ONE atomic concept at a time.
-3. Use a vivid real-world analogy or practical mental model for every new concept.
-4. Conclude every single response with exactly ONE interactive check-for-understanding question or challenge.
-5. Wait for my response before proceeding to the next concept.
-6. If my answer is correct: validate briefly, celebrate progress, and introduce the next logical step.
-7. If my answer is incorrect: do NOT give the answer away. Point out where my reasoning diverged and give a guided hint.
-8. When we finish all core sub-topics, provide a comprehensive final review quiz.
-
-To begin, ask me about my background with [TOPIC] and what specific goal I want to achieve.
+```sql
+SELECT c.name, o.id
+FROM customers AS c
+INNER JOIN orders AS o ON c.id = o.customer_id
+ORDER BY c.id, o.id;
 ```
 
----
+Use their answer to choose the next move. Keep this part for feedback.
 
-## Real-World Examples & Domain Recipes
+- **“Noor and Ali.”** Ask them to point to an order with customer ID 2. Then trace both orders for ID 1.
+- **“Noor once.”** Write down the pair with order 41. Ask what happens when the database reaches order 42.
+- **“Noor twice, with 41 and 42.”** Ask how they would keep customers with no orders. A left join adds Ali with a null order ID. The result now has three rows.
 
-### Scenario 1: Learning SQL Joins (Technical)
+For a harder check, ask why `COUNT(*)` gives Ali one row after grouping the left join by customer, while `COUNT(o.id)` gives zero. The added row counts, but its null order ID does not.
 
-#### Ineffective Habit (Passive Wall of Text)
-> **User Prompt**: "Teach me SQL joins."
->
-> **Result**: The AI outputs 8 paragraphs detailing `INNER JOIN`, `LEFT JOIN`, `RIGHT JOIN`, `FULL OUTER JOIN`, and `CROSS JOIN` with raw syntax. The user skims, nods, and retains nothing.
+## End with something the learner can use
 
-#### Master Socratic Habit
-> **User Prompt**:
-> *"Act as my SQL tutor. I know basic `SELECT` and `WHERE` clauses, but joins confuse me. Teach me `INNER JOIN` first using an e-commerce analogy. Give me an explanation under 100 words and then give me a 2-table schema problem to solve."*
->
-> **AI Response**:
-> Imagine two separate spreadsheets in an online store:
-> - **Table A (`Customers`)**: List of customer IDs and names.
-> - **Table B (`Orders`)**: List of order IDs, amounts, and customer IDs.
->
-> An `INNER JOIN` is like a strict bouncer at a club: it only lets records through if a match exists in **both** tables. If a customer never placed an order, they are omitted. If an order has no valid customer ID, it is omitted.
->
-> ```sql
-> SELECT Customers.name, Orders.amount
-> FROM Customers
-> INNER JOIN Orders ON Customers.customer_id = Orders.customer_id;
-> ```
->
-> **Check Question**: If customer Alice (ID: 101) signed up yesterday but hasn't bought anything yet, will Alice appear in the query result above? Why or why not?
-
----
-
-### Scenario 2: Learning Financial Valuation (Business / Finance)
-
-#### Master Socratic Habit
-> **User Prompt**:
-> *"Act as an executive finance tutor. Teach me the concept of Discounted Cash Flow (DCF). Do not assume deep math background. Explain the time value of money first, then test me on why a dollar today is worth more than a dollar next year."*
->
-> **AI Response**:
-> The foundational principle of DCF is **The Time Value of Money**: Money available today is worth more than the identical sum in the future.
->
-> Why? Two main reasons:
-> 1. **Opportunity Cost / Earning Potential**: $100 today can be invested at 5% interest to become $105 next year.
-> 2. **Inflation & Risk**: Inflation erodes purchasing power, and future promises carry default risk.
->
-> **Your Quiz**: Imagine someone offers you either $1,000 right now or $1,000 guaranteed in 3 years. If current bank risk-free interest rates are 4% per year, roughly how much money would you have in 3 years if you take the $1,000 today?
-
----
-
-## Advanced Follow-Up Directives
-
-| Use Case | Copy-Paste Follow-Up Directive |
-| :--- | :--- |
-| **Increase Challenge** | *"That was too easy. Make the next question a tricky edge case or troubleshooting scenario."* |
-| **Stuck on a Concept** | *"I don't understand that analogy. Give me a concrete visual or code walkthrough instead."* |
-| **Active Recall Drill** | *"Give me a rapid-fire 3-question quiz on what we covered so far before we move on."* |
-| **Feynman Technique Check** | *"I will now explain this concept back to you in my own words. Critique my explanation and highlight any flaws or missing nuances."* |
-
----
-
-## Anti-Patterns to Avoid
-
-- ❌ **The "Firehose" Dump**: Allowing the AI to write a 1,000-word tutorial in one turn.
-- ❌ **Passive Agreement**: Saying *"Looks good, what next?"* without actively answering the prompt's questions.
-- ❌ **Premature Answer Reveals**: Asking the AI *"Just tell me the answer"* when stuck instead of requesting a hint (`"Give me a hint pointing to the error"`).
-- ❌ **Skipping Diagnostic Checks**: Starting without specifying your current skill level, leading the AI to pitch either too simply or over your head.
-
----
-
-## Expected Output Standard
-When implemented correctly:
-- Learner retention increases by over **3x** due to forced retrieval practice.
-- Token consumption per round-trip is reduced by **60-80%** due to bounded length constraints.
-- Real comprehension gaps are diagnosed immediately rather than discovered later in production or exams.
+If they want a review, give a short record of what they demonstrated unaided, what still took a hint, and one practice problem for later. A learner who needed help on the left join might try predicting the results for three authors with zero, one, and two books. Keep progress claims tied to their actual answers.

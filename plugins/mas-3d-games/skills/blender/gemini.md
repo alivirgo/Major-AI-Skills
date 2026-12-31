@@ -16,3 +16,7 @@ Start by matching the frame, camera, scene, and view layer. Record what the scre
 - **Local and farm frames disagree.** Match engine, Blender build, backend, caches, and denoiser before changing samples. Compare the same small render region to isolate the difference.
 
 If more evidence is needed, ask for the smallest useful capture, such as the Outliner with restriction columns visible, the relevant node chain with its sockets, or the render log around the first error. Use [the batch recipe](gpt.md) to reproduce the frame with the same settings.
+
+## A render shows fewer copies than the viewport
+
+Compare the frame, active view layer, collection exclusions, render visibility and modifier camera icons. For Geometry Nodes, inspect the output spreadsheet at the failing frame. An empty mesh component can coexist with a populated Instances component. Check a temporary copy with Realize Instances to isolate an exporter limitation before changing the production node group.

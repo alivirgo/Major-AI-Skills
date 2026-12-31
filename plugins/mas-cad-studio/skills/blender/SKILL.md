@@ -35,3 +35,9 @@ Run one frame or export one representative asset before processing the full job.
 Blender 5.3 can import Gaussian splats from PLY or SPZ as point clouds. Check how the target will consume those data before committing to a mesh-oriented export. If an image pipeline uses a custom OCIO configuration, inspect `image.colorspace_settings.interop_id` in 5.3 when scripts need to identify a source color space across configurations. [5.3 release notes](https://www.blender.org/releases/5-3/)
 
 See [batch rendering and export](gpt.md) for commands and a render script. Use [scene diagnostics](gemini.md) when the evidence is a render, viewport capture, or node screenshot.
+
+## Diagnose a mesh that changes on export
+
+Compare one named mesh at a known frame in three places. Start with its source vertex count, then measure the evaluated geometry in world space using the [mesh probe](gpt.md#measure-one-evaluated-mesh). Finally, open the export in a blank document and measure the same two landmarks. A two-metre door is a useful reference when the rest of the scene has no obvious scale.
+
+If the source and evaluated counts differ, inspect the modifier stack in order. If the evaluated dimensions look right and the import is off by exactly 100, check the exporter and importer unit settings before applying transforms. UV seams and split normals can increase the vertex count during export. Compare the silhouette, material boundaries, and rig motion before treating a count difference as missing geometry.

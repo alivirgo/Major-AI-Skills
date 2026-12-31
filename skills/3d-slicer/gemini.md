@@ -15,3 +15,7 @@ Compare the selected slice, background volume, and visible segmentation. A displ
 - **Extension is missing after upgrade.** Confirm the exact release and revision, platform architecture, and extension build. Capture the first startup error if it installs but fails to load.
 
 Use a synthetic volume or a de-identified research fixture when asking for reproduction data.
+
+## Is the point mirrored or in another coordinate convention?
+
+For the [fixture](gpt.md), the bright voxel sits at IJK (4, 3, 2), NumPy index (2, 3, 4), and RAS (12, 23, 34) mm. In LPS the same point is (-12, -23, 34) mm. Compare both points in a common convention before changing the array. A parent transform needs to be applied once to get a world point. For a nonlinear parent, transform the point itself instead of attempting to fold the transform into a single matrix.

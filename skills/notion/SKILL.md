@@ -1,6 +1,6 @@
 ---
 name: notion
-description: "Create and update Notion pages, blocks, database entries, and property schemas through its API."
+description: "Query Notion data sources and edit pages and blocks through a versioned integration."
 category: knowledge
 risk: safe
 source: self
@@ -10,134 +10,15 @@ tags: ["notion", "notion-api", "databases", "blocks", "integrations", "claude"]
 tools: ["claude", "cursor", "gemini", "codex"]
 ---
 
-# Notion Workspace & API AI Skill Guide (Claude)
+# Notion
 
-## Overview & Engine Architecture
-Notion is a cloud workspace of **pages**, **databases**, and **blocks**. Programmatic control uses the **Notion API** (REST) with integration tokens, page parentage, and typed **database properties**. Claude operates as a Principal Knowledge Ops Engineer, specializing in **database schema design**, **idempotent upserts**, **block append pipelines**, and **permission-aware integrations**.
+Use Notion-Version 2026-03-11 for new API integrations. Pin the header and SDK separately. [Versioning](https://developers.notion.com/reference/versioning)
 
-### Notion Object & API Stack
+## Resolve the database and source
+Retrieve the database container, choose the intended entry in data_sources, then query that ID with POST /v1/data_sources/{id}/query. A database can contain more than one source. Match the expected schema before writing. Page properties belong to the data source, while content lives in the page's blocks. A 404 can mean the parent was never shared with the integration.
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                 Notion Architecture                         │
-│                                                             │
-│  Content Model                                              │
-│  ├── Workspace / Pages / Child pages                        │
-│  ├── Databases (properties + rows as pages)                 │
-│  └── Blocks (paragraph, heading, list, code, ...)           │
-│                                                             │
-│  API Surface                                                │
-│  ├── https://api.notion.com/v1                              │
-│  ├── pages / databases / blocks / users / comments          │
-│  └── Notion-Version header (pinned API version)             │
-│                                                             │
-│  Auth & Sharing                                             │
-│  ├── Internal integration token                             │
-│  ├── Page/database sharing to the integration               │
-│  └── Capabilities (read/update/insert)                      │
-└─────────────────────────────────────────────────────────────┘
-```
+## Read and update
+Follow next_cursor until has_more is false. Preserve any filter or sort across requests. Read a page before changing it and send only the relevant properties. Use the right serializer for title, select, relation, or other property types. Walk nested block children explicitly. Reuse an existing user-approved external key to detect a replay. If page creation times out, look up that key before trying again. Honor Retry-After on 429 responses.
 
----
-
-## Operational Capabilities & Agent Directives
-
-1. **Share Before Query**: Integrations only see pages/databases explicitly shared with them.
-2. **Pin API Version**: Always send `Notion-Version` (e.g. `2022-06-28` or newer pinned version).
-3. **Property Types Matter**: Match property payloads to types (`title`, `rich_text`, `select`, `date`, `status`).
-4. **Idempotent Writes**: Search by unique property before creating duplicate rows.
-5. **Block Limits**: Respect payload size and rate limits; paginate with `start_cursor`.
-
----
-
-## Production JavaScript: Create Database Row + Append Checklist
-
-```javascript
-// ==============================================================================
-// Notion API: create a task row and append a to-do block
-// npm i @notionhq/client
-// ==============================================================================
-import { Client } from "@notionhq/client";
-
-const notion = new Client({ auth: process.env.NOTION_TOKEN });
-const DATABASE_ID = process.env.NOTION_TASKS_DB;
-
-async function createTask(title, dueISO) {
-  const page = await notion.pages.create({
-    parent: { database_id: DATABASE_ID },
-    properties: {
-      Name: {
-        title: [{ text: { content: title } }],
-      },
-      Status: { status: { name: "Not started" } },
-      Due: { date: { start: dueISO } },
-    },
-  });
-
-  await notion.blocks.children.append({
-    block_id: page.id,
-    children: [
-      {
-        object: "block",
-        type: "to_do",
-        to_do: {
-          rich_text: [{ type: "text", text: { content: "Define acceptance criteria" } }],
-          checked: false,
-        },
-      },
-      {
-        object: "block",
-        type: "paragraph",
-        paragraph: {
-          rich_text: [{ type: "text", text: { content: "Created by agent automation." } }],
-        },
-      },
-    ],
-  });
-
-  return page.id;
-}
-
-createTask("Ship Notion skill docs", "2026-08-30")
-  .then((id) => console.log("Created page", id))
-  .catch((err) => console.error(err.body || err));
-```
-
-Query example:
-
-```javascript
-const res = await notion.databases.query({
-  database_id: DATABASE_ID,
-  filter: { property: "Status", status: { equals: "Not started" } },
-  sorts: [{ property: "Due", direction: "ascending" }],
-});
-```
-
----
-
-## Technical Troubleshooting Matrix
-
-| Issue & Failure Signature | Root Cause Analysis | Diagnostic & Resolution Pathway |
-| :--- | :--- | :--- |
-| **object_not_found** | DB/page not shared to integration. | Share resource → invite integration. |
-| **validation_error on properties** | Wrong property name/type payload. | Fetch database schema; align keys/types. |
-| **rate limited** | Burst writes. | Exponential backoff; batch thoughtfully. |
-| **Empty title** | Title property not actually named "Name". | Inspect DB; use real title property id/name. |
-
----
-
-## Best Practices
-
-1. Store database IDs in env vars; never commit tokens.
-2. Prefer `status`/`select` options that already exist in the schema.
-3. Use rich_text arrays correctly (array of rich text objects, not bare strings).
-
-### Essential References
-- API base: `https://api.notion.com/v1`
-- SDK: `@notionhq/client`
-- Auth: My integrations → Internal integration secret
-
----
-
-## Agent Operational Directive
-> **MANDATORY**: Confirm the integration can access the target page/database before mutating. Pin `Notion-Version`. Match property types exactly; search before create to avoid duplicate rows.
+## Check the result
+Exercise a database with two sources and a view filter. Query the selected source, edit one known page, then re-read its properties and children. Confirm the other source and the page's unrelated fields are intact. [Data source query](https://developers.notion.com/reference/query-a-data-source)

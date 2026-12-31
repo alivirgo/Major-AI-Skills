@@ -14,7 +14,7 @@
 
 - Total skills: 412
 - Days: 42
-- Completed: 100
+- Completed: 128
 
 ## Day 1
 
@@ -148,34 +148,34 @@
 
 ## Day 11
 
-- [ ] 1. catia (cad)
-- [ ] 2. siemens-nx (cad)
-- [ ] 3. rhino (cad)
-- [ ] 4. obsidian (knowledge)
-- [ ] 5. notion (knowledge)
-- [ ] 6. linear (productivity)
-- [ ] 7. jira (productivity)
-- [ ] 8. confluence (knowledge)
-- [ ] 9. slack (productivity)
-- [ ] 10. asana (productivity)
+- [x] 1. catia (cad)
+- [x] 2. siemens-nx (cad)
+- [x] 3. rhino (cad)
+- [x] 4. obsidian (knowledge)
+- [x] 5. notion (knowledge)
+- [x] 6. linear (productivity)
+- [x] 7. jira (productivity)
+- [x] 8. confluence (knowledge)
+- [x] 9. slack (productivity)
+- [x] 10. asana (productivity)
 
 ## Day 12
 
-- [ ] 1. salesforce (enterprise)
-- [ ] 2. hubspot (enterprise)
-- [ ] 3. servicenow-desktop (enterprise)
-- [ ] 4. oracle-ebs (erp)
-- [ ] 5. sap-gui (erp)
-- [ ] 6. dynamics-nav (erp)
-- [ ] 7. ibm-maximo (enterprise)
-- [ ] 8. ptc-windchill (enterprise)
-- [ ] 9. trello (productivity)
-- [ ] 10. microsoft-excel (office)
+- [x] 1. salesforce (enterprise)
+- [x] 2. hubspot (enterprise)
+- [x] 3. servicenow-desktop (enterprise)
+- [x] 4. oracle-ebs (erp)
+- [x] 5. sap-gui (erp)
+- [x] 6. dynamics-nav (erp)
+- [x] 7. ibm-maximo (enterprise)
+- [x] 8. ptc-windchill (enterprise)
+- [x] 9. trello (productivity)
+- [x] 10. microsoft-excel (office)
 
 ## Day 13
 
-- [ ] 1. vscode (development)
-- [ ] 2. bruno (cross-platform)
+- [x] 1. vscode (development)
+- [x] 2. bruno (cross-platform)
 - [ ] 3. postman (development)
 - [ ] 4. raycast (macos)
 - [ ] 5. microsoft-powertoys (windows)
@@ -195,7 +195,7 @@
 - [ ] 6. kotlin (development)
 - [ ] 7. tauri (cross-platform)
 - [ ] 8. playwright-ci (testing)
-- [ ] 9. owasp-asvs (development)
+- [x] 9. owasp-asvs (development)
 - [ ] 10. snyk (devops)
 
 ## Day 15
@@ -204,8 +204,8 @@
 - [ ] 2. semgrep (development)
 - [ ] 3. codeql (development)
 - [ ] 4. dependabot-config (devops)
-- [ ] 5. incident-runbooks (devops)
-- [ ] 6. opentelemetry (devops)
+- [x] 5. incident-runbooks (devops)
+- [x] 6. opentelemetry (devops)
 - [ ] 7. airflow (devops)
 - [ ] 8. prefect (devops)
 - [ ] 9. dbt (devops)
@@ -234,7 +234,7 @@
 - [ ] 6. arcgis-pro (gis)
 - [ ] 7. qgis (gis)
 - [ ] 8. kicad (eda)
-- [ ] 9. altium-designer (eda)
+- [x] 9. altium-designer (eda)
 - [ ] 10. ltspice (eda)
 
 ## Day 18
@@ -243,7 +243,7 @@
 - [ ] 2. siemens-tia-portal (plc-industrial)
 - [ ] 3. rockwell-studio-5000 (plc-industrial)
 - [ ] 4. codesys (plc-industrial)
-- [ ] 5. 3d-slicer (medical)
+- [x] 5. 3d-slicer (medical)
 - [ ] 6. horos (medical)
 - [ ] 7. osirix (medical)
 - [ ] 8. ableton-live (music)
@@ -294,7 +294,7 @@
 - [ ] 1. graphql-client (development)
 - [ ] 2. keda (devops)
 - [ ] 3. rabbitmq (devops)
-- [ ] 4. act-as-a-personal-tutor (common-sense)
+- [x] 4. act-as-a-personal-tutor (common-sense)
 - [ ] 5. add-your-own-human-voice (common-sense)
 - [ ] 6. always-verify-numbers-and-links (common-sense)
 - [ ] 7. ask-ai-confidence-rating (common-sense)

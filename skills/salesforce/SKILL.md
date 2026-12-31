@@ -1,6 +1,6 @@
 ---
 name: salesforce
-description: "Build Salesforce workflows using SOQL, Apex, Flows, Lightning Web Components, and scoped API integrations."
+description: "Query and update Salesforce records with SOQL, REST API, Bulk API, and org-aware deployment checks."
 category: enterprise
 risk: safe
 source: self
@@ -10,81 +10,15 @@ tags: ["salesforce", "soql", "apex", "flows", "crm", "claude"]
 tools: ["claude", "cursor", "gemini", "codex"]
 ---
 
-# Salesforce CRM Platform AI Skill Guide
+# Salesforce
 
-## Overview & Engine Architecture
+Winter '27 provides API v68.0. List available API versions on the target instance before choosing one. Pin v68.0 in production clients tested against it. [Winter '27 release](https://developer.salesforce.com/blogs/2026/10/developers-guide-to-the-winter-27-release)
 
-Salesforce is a multi-tenant CRM platform built around standard and custom objects, declarative automation (Flows), and programmatic layers (Apex, LWC). Data is queried with SOQL/SOSL; external systems use REST/Bulk APIs with OAuth. Agents prefer declarative solutions first, keep governor limits in mind, and never hard-code org IDs or secrets in Apex.
+## Confirm the org and record shape
+Check org ID, instance URL, and whether it is a sandbox before performing a write. Use describe to resolve field API names and writeability. With SOQL, select only the required fields and follow nextRecordsUrl until done. Escape user text through the SDK or use bind variables for Apex queries.
 
-```
-UI (Lightning / LWC)
-   -> Objects + Fields + Relationships
-       -> Flows / Process automation
-       -> Apex / Triggers (when needed)
-External apps -> OAuth + REST / Bulk / Streaming APIs
-```
+## Update records
+Use a unique external ID for repeatable upserts. Check validation rules and permissions with one sandbox record before submitting a bulk job. For Bulk API 2.0, wait for the ingest job to finish and fetch successful, failed, and unprocessed results. Retry only rows whose errors were corrected.
 
-## When to use this skill
-
-- Modeling custom objects and relationships for CRM processes
-- Writing safe SOQL and bulk-friendly Apex
-- Designing Flows vs Apex trade-offs
-- Integrating Salesforce with middleware or custom backends
-
-## Operational directives
-
-1. Prefer Flow for straightforward create/update/routing; use Apex for complex bulk logic or callouts.
-2. Bulkify everything: no SOQL/DML inside loops.
-3. Enforce FLS and sharing (`with sharing` where appropriate); never assume admin context in integrations.
-4. Use Named Credentials for callouts; store secrets outside source.
-5. Version metadata with SFDX/source format; avoid editing production directly.
-
-## SOQL sketches
-
-```sql
-SELECT Id, Name, Account.Name
-FROM Contact
-WHERE Email = :email
-LIMIT 1
-
-SELECT Id, (SELECT Id, Subject FROM Cases__r)
-FROM Account
-WHERE Id = :accountId
-```
-
-## Apex trigger pattern
-
-```apex
-trigger ContactTrigger on Contact (before insert, before update) {
-  ContactService.beforeSave(Trigger.new, Trigger.oldMap);
-}
-// Service class: one SOQL, one DML path, unit-tested with Test.startTest/stopTest
-```
-
-## Common pitfalls
-
-| Pitfall | Result | Fix |
-| --- | --- | --- |
-| SOQL in for-loop | Governor limit exceptions | Collect IDs, query once, map results |
-| Hard-coded record type IDs | Breaks across sandboxes | Query by DeveloperName |
-| Unrestricted guest/API user | Data leaks | Least-privilege profiles + permission sets |
-| Flow recursion | Infinite updates | Entry criteria + recursion guards |
-
-## Best practices
-
-- Name custom APIs with `__c` awareness; document External IDs for upserts.
-- Use Bulk API 2.0 for large data jobs; respect daily limits.
-- Cover Apex with tests that assert behavior, not just coverage percentage.
-- Prefer Change Data Capture or Platform Events over polling for near-real-time sync.
-
-## Limitations
-
-- Edition, licenses, and feature gates (e.g. Flow types) vary by org.
-- Managed packages and AppExchange apps add opaque automation.
-- Multi-org middleware patterns need explicit identity and conflict rules.
-
-## Related skills
-
-- `@hubspot` - lighter CRM alternative for marketing/sales teams
-- `@zapier` - no-code sync into Salesforce
-- `@postman` - explore Salesforce REST collections
+## Verify
+Upsert the same external ID twice in a sandbox. Query it and confirm exactly one row with the expected value. For source deployments, preview on the target alias and report actual test results from the job.

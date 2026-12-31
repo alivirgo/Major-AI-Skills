@@ -31,3 +31,29 @@ slicer.util.setSliceViewerLayers(background=volume)
 ~~~
 
 For a node under a parent transform, interpret this matrix in the node's local coordinates and compose with the parent transform for world positions. When editing a NumPy view in place, notify Slicer with the appropriate utility rather than expecting the display pipeline to notice the write.
+
+## Turn the fixture into a round-trip check
+
+Run this immediately after the example above. The synthetic volume has no parent transform. This writes a temporary NRRD, reads it into a new node, and removes only that test node. Keep both arrays in memory until the comparison is complete.
+
+~~~python
+import tempfile
+from pathlib import Path
+
+with tempfile.TemporaryDirectory() as folder:
+    path = str(Path(folder) / "fixture.nrrd")
+    if not slicer.util.saveNode(volume, path):
+        raise RuntimeError("Could not write fixture")
+    copy = slicer.util.loadVolume(path, properties={"show": False})
+    try:
+        np.testing.assert_array_equal(slicer.util.arrayFromVolume(copy), voxels)
+        restored = vtk.vtkMatrix4x4()
+        copy.GetIJKToRASMatrix(restored)
+        for point in [(0, 0, 0, 1), (1, 0, 0, 1), (0, 1, 0, 1), (0, 0, 1, 1)]:
+            np.testing.assert_allclose(restored.MultiplyPoint(point),
+                                       ijk_to_ras.MultiplyPoint(point), atol=1e-6)
+    finally:
+        slicer.mrmlScene.RemoveNode(copy)
+~~~
+
+The origin and three unit steps exercise every column of an affine transform. To see why a shape check alone can pass, change the reloaded node's origin by one millimetre before the comparison. The array should still match while the point test fails.

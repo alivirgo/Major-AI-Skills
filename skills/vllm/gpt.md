@@ -1,6 +1,6 @@
 ---
 title: "vLLM serving and smoke checks"
-description: "Launch a local vLLM 0.35.0 server, check health and model routing, and exercise chat generation before benchmarking."
+description: "Launch a local vLLM 0.36.0 server, check health and model routing, and exercise chat generation before benchmarking."
 category: "LLM Serving & Throughput"
 tags: ["vllm", "openai-api", "gpu", "kv-cache", "benchmarking"]
 ---
@@ -9,7 +9,7 @@ tags: ["vllm", "openai-api", "gpu", "kv-cache", "benchmarking"]
 
 ## Start a local chat server
 
-Run on a supported host with vLLM 0.35.0 installed. This example uses a small instruct checkpoint and one device. It leaves the CUDA or ROCm KV cache on its default sizing path.
+Run on a supported host with vLLM 0.36.0 installed. This example uses a small instruct checkpoint and one device. It leaves the CUDA or ROCm KV cache on its default sizing path.
 
 ```sh
 vllm serve Qwen/Qwen2.5-0.5B-Instruct \
@@ -17,7 +17,7 @@ vllm serve Qwen/Qwen2.5-0.5B-Instruct \
   --served-model-name local-chat --max-model-len 4096
 ```
 
-For a repeatable deployment, set `--revision` to the model commit you validated and pin a separate tokenizer revision if using a different tokenizer. See the [0.35.0 serve flags](https://docs.vllm.ai/en/v0.35.0/cli/serve/).
+For a repeatable deployment, set `--revision` to the model commit you validated and pin a separate tokenizer revision if using a different tokenizer. See the [0.36.0 serve flags](https://docs.vllm.ai/en/v0.36.0/cli/serve/).
 
 ## Check that the server can generate
 
@@ -98,4 +98,8 @@ vllm bench serve --backend openai-chat --endpoint /v1/chat/completions \
   --request-rate 2 --max-concurrency 8
 ```
 
-Compare the achieved request rate and failed requests together with tail latency. Warm both configurations in the same way and note whether traffic shares prefixes. [Benchmark CLI](https://docs.vllm.ai/en/v0.35.0/cli/bench/serve/)
+Compare the achieved request rate and failed requests together with tail latency. Warm both configurations in the same way and note whether traffic shares prefixes. [Benchmark CLI](https://docs.vllm.ai/en/v0.36.0/cli/bench/serve/)
+
+## Read the result
+
+The probe expects an ordinary text reply. For a reasoning model, inspect the finish reason and token budget before treating empty content as a server failure. For a tool-calling workload, use a harmless test tool and verify its name and parsed arguments in the returned tool calls. Keep tool execution disabled during this check.

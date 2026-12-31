@@ -1,36 +1,21 @@
 ---
-title: "GitHub Actions CI/CD AI Skill Guide (Gemini)"
-description: "Operational skill for Gemini to read failed workflow log screenshots and permission error banners to diagnose OIDC, fork, and cache issues."
+title: "GitHub Actions failure triage"
+description: "Find the first failed GitHub Actions step and distinguish trigger, runner and permission problems."
 category: "CI/CD Automation"
 tags: ["github-actions", "gemini", "ci-diagnostics", "oidc", "logs"]
 ---
 
-# GitHub Actions CI/CD AI Skill Guide (Gemini)
+# Find the first broken boundary
 
-## Overview & Engine Architecture
+Use `gh run view RUN_ID --log-failed` with the numeric run ID. Inspect the failed attempt when a rerun has changed the outcome. Capture the event, ref, SHA and first error with sensitive values removed.
 
-Gemini acts as a **CI Log Visual Analyst**: parse **GitHub Actions UI screenshots**—red X steps, permission errors, OIDC token messages—to route fixes to permissions, fork policy, cache keys, or action pins.
+| Observation | Next check |
+| --- | --- |
+| Required check stays pending | Compare event filters and path filters with branch protection. For a merge queue, check the merge_group trigger. |
+| Job never starts | Inspect needs, job conditions, runner labels and environment approvals. |
+| Checkout works but install fails | Compare Node and npm versions, lockfile location, working directory and private package access. |
+| OIDC token request fails | Inspect effective job permissions and the caller chain. |
+| Token is issued but provider rejects it | Compare audience, environment, repository and workflow identity with the provider's configuration. |
+| Tests pass but published files differ | Check the tag SHA, build directory, packaging allowlist and exact artifact downloaded by the publish job. |
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                 Actions failure taxonomy                    │
-│  OIDC injection message → fork or id-token: write           │
-│  403 integration → missing contents/pull-requests scope       │
-│  Cache restored: false → lockfile path in hashFiles           │
-└─────────────────────────────────────────────────────────────┘
-```
-
----
-
-## Operational Capabilities & Agent Directives
-
-1. **Spot fork PR context** in log header (`pull_request` from fork) when OIDC fails.
-2. **Distinguish** reusable workflow failures (caller permissions) vs callee misconfig.
-3. **Read cache step** “Cache not found” vs restore hit rate in annotations.
-4. **Warn** if logs show secret values—recommend rotation, not reposting.
-
----
-
-## Agent Operational Directive
-
-> **MANDATORY**: Map error strings to permissions/fork/OIDC classes before suggesting workflow rewrites. Never advise pull_request_target as default fix for fork OIDC.
+A successful rerun alone leaves the cause open. Save the smallest log excerpt or configuration diff that explains the change.

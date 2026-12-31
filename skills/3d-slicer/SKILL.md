@@ -20,3 +20,9 @@ Use **3D Slicer 5.12.4, revision 34645**, as the current stable reference. Use e
 - Save research outputs in the format the recipient expects and reopen a sample. A segmentation can carry overlapping segments and metadata. Exporting to one labelmap can lose overlap information. Confirm which labels will be exported and the reference geometry used.
 
 See [a synthetic geometry check](gpt.md) and [scene diagnostics](gemini.md).
+
+## Choose the output before converting
+
+For a collaborator who needs editable segments, save the segmentation as `.seg.nrrd` and include any transforms needed to place it in the scene. For a training pipeline expecting one label per voxel, agree on label values, background and overlap priority first. Export separate masks if both memberships matter. A screenshot cannot establish that the saved masks retained their geometry.
+
+Before processing a batch, reopen one case and compare its shape, spacing, voxel-to-RAS matrix, parent transform and per-label counts. For an unchanged grid and lossless export, expect the same counts and landmark positions. After resampling, compare physical positions and report the grid change. A different voxel count can follow directly from a change in spacing.

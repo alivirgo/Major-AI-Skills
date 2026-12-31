@@ -1,6 +1,6 @@
 ---
 name: temporal
-description: "Author deterministic Temporal workflows and idempotent activities; deploy with versioning/replay tests; configure mTLS auth; understand visibility backup limits and saga compensation—not in-memory orchestration."
+description: "Design deterministic Temporal workflows, handle Activity retries and compensation, replay histories, and diagnose worker delays."
 category: development
 risk: safe
 source: self
@@ -10,161 +10,25 @@ tags: ["temporal", "workflow", "activities", "determinism", "sagas", "worker-ver
 tools: ["claude", "cursor", "gemini", "codex"]
 ---
 
-# Temporal Durable Execution & Workflow Orchestration AI Skill Guide
+# Temporal workflows
 
-## Overview & Engine Architecture
+Choose Temporal when a process needs to survive a worker restart, wait for a person, or recover across several external systems. A single database transaction is usually enough for a change confined to one database.
 
-Temporal provides **durable execution**: workflow state is event-sourced; workers replay history to recover. **Workflow code must be deterministic**; **Activities** hold all I/O (HTTP, DB, messaging). The server (Frontend/History/Matching) persists to a primary database; **Visibility** is a separate search index (eventually consistent).
+The examples use the TypeScript SDK 1.28.0. Record the server version separately for self-hosted installations (1.33.0 is the release used for reference). For Temporal Cloud, check the namespace, endpoint, and configured API key or mTLS identity. [Server releases](https://github.com/temporalio/temporal/releases) · [TypeScript SDK](https://typescript.temporal.io/)
 
-```
-Client -> Temporal Server (gRPC, auth/mTLS)
-            -> History (event log) -> Persistence (Postgres/MySQL/Cassandra)
-            -> Matching (task queues)
-Workers (poll task queues)
-    -> Workflow sandbox (replay)
-    -> Activities (retries, timeouts, heartbeats)
-```
+## Design for the lost reply
 
----
+Suppose an inventory service reserves two units and the worker dies before reporting success. Temporal can retry the Activity. That second call must recover the first reservation.
 
-## When to use / when not to
+- Pick a stable business key for each operation. For order 42, line 7, reservation 1, use `42/7/reserve/1` across attempts. Give the release its own key and refer to that same reservation. A subsequent intentional reservation gets a new sequence number.
+- Have the receiving service atomically associate that key with the operation and its result. Reject a replay with different quantities. A worker-local set disappears on restart.
+- Register the recovery action before the uncertain call. A release should tolerate an absent reservation and deal with an in-flight reserve arriving late. If the downstream API cannot prevent that race, reconcile by key and flag unresolved reservations for review.
+- Compensate dependent steps in reverse order. Keep failed cleanup visible with its operation key and the original failure. If cancellation should still release a reservation, use a bounded cleanup Activity in a non-cancellable scope. Termination can bypass workflow cleanup entirely.
 
-**Use when**
+## Put each decision in the right place
 
-- Long-running processes (hours/days), sagas, human-in-the-loop, cron with strong reliability
-- Need automatic retries, timers, signals, and audit-grade history
+Workflow code reconstructs its state from history. Use SDK timers, signals for incoming events, and queries for read-only progress. Keep network and database work in Activities. Set an attempt timeout, a total retry budget, and a heartbeat timeout for long tasks that record progress. Classify permanent input errors separately from transient service faults.
 
-**Do not use when**
+For long-lived loops, carry the necessary state and outstanding requests across Continue-As-New. Finish active handlers before crossing the run boundary. Test new code against saved histories before changing command order on running executions. [Safe deployments](https://docs.temporal.io/develop/safe-deployments)
 
-- Simple fire-and-forget cron without state (`@airflow` task)
-- All logic fits a single DB transaction with no external calls
-- Team refuses determinism constraints—workflows will break on deploy
-
----
-
-## Operational Capabilities & Agent Directives
-
-1. **Determinism**: No `Date.now()`, `Math.random()`, or undisciplined UUIDs in workflow code—use SDK `workflow.now()`, `workflow.uuid4()`, etc. All I/O in activities.
-2. **Activity contracts**: Always set `start_to_close_timeout`; retries with backoff; **heartbeats** for long activities; activities must be **idempotent** (retries are normal).
-3. **Versioning**: Use `workflow.patched()` or **Worker Versioning** before changing command order; run **replay tests** on representative histories before prod deploy ([safe deployments](https://docs.temporal.io/develop/safe-deployments)).
-4. **Backpressure**: Scale workers per **task queue**; split activity vs workflow workers; monitor schedule-to-start latency; avoid unbounded local activity parallelism.
-5. **Auth**: mTLS + namespace for Temporal Cloud; rotate client certs; never commit keys.
-6. **Backup/restore**: Backup **persistence DB** for execution truth; **Visibility** (Elasticsearch/OpenSearch) does **not** rebuild from primary—backup visibility too if search history matters; closed workflows may stay stale after partial restore ([community thread](https://community.temporal.io/t/backup-restore-with-advanced-visibility/7423)).
-7. **Exactly-once myth**: Activities run **at-least-once**; workflows replay; side effects require idempotency keys or compensations (sagas).
-
----
-
-## Production examples
-
-### Saga with compensation stack (TypeScript)
-
-```typescript
-import { proxyActivities, defineQuery, setHandler } from "@temporalio/workflow";
-import type * as activities from "./activities";
-
-const { chargePayment, reserveInventory, cancelPayment, releaseInventory } =
-  proxyActivities<typeof activities>({
-    startToCloseTimeout: "30 seconds",
-    retry: { initialInterval: "1s", backoffCoefficient: 2, maximumAttempts: 5 },
-  });
-
-export const orderStatusQuery = defineQuery<string>("orderStatus");
-
-export async function processOrderWorkflow(input: OrderInput): Promise<string> {
-  const compensations: Array<() => Promise<void>> = [];
-  let status = "INITIALIZING";
-  setHandler(orderStatusQuery, () => status);
-
-  try {
-    status = "CHARGING";
-    await chargePayment(input.customerId, input.amount);
-    compensations.push(() => cancelPayment(input.customerId, input.amount));
-
-    status = "RESERVING";
-    await reserveInventory(input.sku, 1);
-    compensations.push(() => releaseInventory(input.sku, 1));
-
-    status = "COMPLETED";
-    return `Order ${input.orderId} processed`;
-  } catch (err) {
-    status = "ROLLING_BACK";
-    for (const compensate of compensations.reverse()) {
-      try { await compensate(); } catch { /* alert + manual runbook */ }
-    }
-    status = "FAILED";
-    throw err;
-  }
-}
-```
-
-### Activity idempotency (sketch)
-
-```typescript
-export async function chargePayment(customerId: string, amount: number) {
-  await payments.charge({ idempotencyKey: workflowInfo().workflowId, customerId, amount });
-}
-```
-
-### CLI operations
-
-```bash
-temporal workflow start --task-queue order-processing-queue \
-  --type processOrderWorkflow --workflow-id order-ord-9901 \
-  --input '{"orderId":"ord-9901","customerId":"cust-42","amount":1500,"sku":"WIDGET-01"}'
-
-temporal workflow query --workflow-id order-ord-9901 --name orderStatus
-```
-
----
-
-## Technical troubleshooting matrix
-
-| Failure signature | Root cause | Diagnostic & fix |
-| :--- | :--- | :--- |
-| `NonDeterminismError` on deploy | Workflow code changed without patch | Roll back worker; add `patched()`; replay test |
-| Activity schedule-to-start timeout | No workers / wrong queue | Verify task queue; scale workers |
-| History size limit | Unbounded loop/events | `continueAsNew()`; batch signals |
-| Duplicate charges | Non-idempotent activity | Idempotency keys; dedupe table |
-| Visibility stale vs history | Async index | Use `DescribeWorkflowExecution` for truth |
-| Restore search broken | ES not restored | Backup visibility store; accept stale closed WF |
-
----
-
-## Best practices
-
-- One workflow type per business process; keep workflows thin orchestrators.
-- Use signals for human approval; queries for read-only status—**not** polling visibility from workflow code ([visibility guidance](https://docs.temporal.io/visibility)).
-- Encrypt payloads at rest when PII present; redact in UI exports.
-- Monitor `temporal_workflow_task_execution_failed`, task lag, and worker restarts.
-
----
-
-## Limitations
-
-- Workflow code changes are deployment events—plan versioning like schema migrations.
-- High-cardinality child workflows can stress history service.
-- This skill does not replace Temporal Cloud SLA/support contracts.
-
----
-
-## Related skills
-
-- `@postgresql` — common persistence backend
-- `@kafka` — event ingestion triggering workflows
-- `@ai-human-handoff-contract` — human steps via signals
-
----
-
-## Agent Operational Directive
-
-> **MANDATORY**: No non-deterministic APIs in workflow functions. Every activity has timeouts and idempotent side effects. Run replay validation before shipping workflow changes. Do not use Visibility queries as strongly consistent workflow state. Backup plan must include visibility if search-dependent ops exist.
-
----
-
-## Source anchors (research)
-
-- [Temporal — Workflow determinism](https://docs.temporal.io/workflow-definition)
-- [Safe deployments & replay testing](https://docs.temporal.io/develop/safe-deployments)
-- [Troubleshooting execution failures](https://docs.temporal.io/troubleshooting/execution-failures)
-- [Visibility (eventually consistent)](https://docs.temporal.io/visibility)
-- [Backup/restore with advanced visibility](https://community.temporal.io/t/backup-restore-with-advanced-visibility/7423)
+Use the [worker example](gpt.md) to test a reservation call and the [history guide](gemini.md) to investigate delays or failures.
