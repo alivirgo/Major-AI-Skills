@@ -1,48 +1,26 @@
 ---
-title: "Docker Containers & Compose AI Skill Guide (Gemini)"
-description: "Operational skill for Gemini to diagnose container failures from logs, inspect screenshots of Docker Desktop, health timelines, and network graphs."
+title: "Read a Compose failure"
+description: "Diagnose Compose startup order, DNS, mounts and health checks using bounded evidence."
 category: "Container Build & Local Orchestration"
 tags: ["docker", "gemini", "log-diagnostics", "healthcheck", "compose"]
 ---
 
-# Docker Containers & Compose AI Skill Guide (Gemini)
+# Read a Compose failure
 
-## Overview & Engine Architecture
+Start in the directory used to launch the project. Include its original `-p` and `-f` arguments when applicable. Substitute actual service names for `api` and `check`.
 
-Gemini acts as a **Container Runtime Diagnostics Specialist**: read **multimodal evidence**—Docker Desktop screenshots, `docker compose ps` tables, healthcheck JSON, and truncated logs—to separate **boot ordering** from **app bugs** from **volume permission** failures.
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                 Multimodal Docker Triage                    │
-│  Timeline: created → health: starting → unhealthy/healthy   │
-│  Logs: OOM vs exit code vs missing binary                    │
-│  Network: service DNS vs host port vs wrong network          │
-└─────────────────────────────────────────────────────────────┘
+```sh
+docker compose ps --all
+docker compose logs --tail 60 --timestamps api check
+docker compose port api 8080
 ```
 
----
+For a running Node caller, use `docker compose exec check node -e "require('node:dns').lookup('api', console.log)"`. A one-shot caller may have exited already. Inspect its exit status and logs before recreating anything.
 
-## Operational Capabilities & Agent Directives
+- **No address** — Compare service names, aliases and networks. Different Compose projects typically create separate default networks.
+- **Address but refused connection** — Check whether the server binds only to loopback and whether the caller used the host port by mistake.
+- **Health check exits 127** — Verify that the executable exists in the final image. Minimal runtimes frequently omit curl and a shell.
+- **Healthy but the application fails** — Test the path with the same database user and schema as the application. A shallow probe can pass while a migration is pending.
+- **Permission denied on a mount** — Compare the process UID and GID with the mounted directory's owner and write mode. Check for read-only mounts before changing permissions.
 
-1. **Read health state JSON** from inspect output; correlate `FailingStreak` with healthcheck command errors.
-2. **Compare first-boot vs restart**: if only first `compose up` fails, suspect `depends_on` without healthy gate.
-3. **Volume forensics**: permission errors on bind mounts → ask for host `ls -la` on mount path vs container `USER`.
-4. **Platform mismatch**: manifest errors in pull logs → flag arch skew (Apple Silicon vs linux/amd64).
-5. **Never recommend embedding secrets** visible in screenshot env tabs—redirect to secrets/files.
-
----
-
-## Diagnostic playbook
-
-| User shows | Likely stage | Next evidence to request |
-| :--- | :--- | :--- |
-| Red unhealthy on DB | Healthcheck too strict | `docker logs db` + `pg_isready` manual exec |
-| API restarts every 30s | App crash, not compose | `docker logs api --tail 50` exit code |
-| Works after second `up` | Race without healthy gate | `compose.yaml` depends_on section screenshot |
-| Empty page, ports mapped | Wrong internal listen | `docker exec` curl localhost inside container |
-
----
-
-## Agent Operational Directive
-
-> **MANDATORY**: Diagnose from health timelines and exit codes before suggesting Dockerfile rewrites. Distinguish Compose startup ordering from application crashes. Flag secret exposure in UI env panels.
+When sharing output, extract just the relevant status, port and timestamp. Full inspect dumps and expanded Compose configuration can reveal credentials.

@@ -6,7 +6,7 @@
 
 Major AI Skills is an open-source library of **412 `SKILL.md` playbooks** for Claude Code, Cursor, Codex CLI, Gemini CLI, and Antigravity. Install the skills you need for tasks such as checking a CAD export, rendering a video, previewing an infrastructure change, or verifying a model server.
 
-[Browse the catalog](CATALOG.md) · [See what changed in 2.6.0](docs/users/application-workflows.md) · [Latest published release](https://github.com/alivirgo/Major-AI-Skills/releases/latest)
+[Browse the catalog](CATALOG.md) · [What changed in 2.7.0](https://github.com/alivirgo/Major-AI-Skills/blob/v2.7.0/docs/releases/v2.7.0.md) · [Latest published release](https://github.com/alivirgo/Major-AI-Skills/releases/latest)
 
 ---
 
@@ -84,7 +84,13 @@ Pick a concrete task, inspect its instructions, and install only that skill. Eac
 
 <!-- spotlight:end -->
 
-## Updated application skills
+## What's new in 2.7.0
+
+This release updates 40 skills. The Playwright example catches a cart that removes the right item on screen but sends the wrong ID to the server. The PostgreSQL example shows how an index changes the query plan for 100,000 orders. The Altium Designer example checks a placement file for missing and duplicate parts.
+
+[Explore all 40 updates and see how the examples were tested](https://github.com/alivirgo/Major-AI-Skills/blob/v2.7.0/docs/releases/v2.7.0.md).
+
+## Application workflows
 
 - **CAD and research imaging.** Check SOLIDWORKS STEP exports, inspect assembly load state in Siemens Designcenter (NX) or CATIA, and verify volume and mask alignment in 3D Slicer.
 - **Video, 3D, and audio.** Check Blender and Cinema 4D renders before sending them to a worker, validate Premiere Pro chapter markers, set After Effects title timing, render parameterized Remotion videos, inspect FFmpeg output, and trace Ableton Live routing.
@@ -181,10 +187,10 @@ A flat `SKILL.md` skill library with stable IDs, an index, and a host-aware inst
 
 ### Where to get Major AI Skills
 
-The npm installer requires Node.js 18 or newer. To preview where the 2.6.0 installer would place the FFmpeg and Blender skills for Codex, run:
+The npm installer requires Node.js 18 or newer. Preview where Codex will find the Playwright and PostgreSQL skills with this command.
 
 ```bash
-npx --yes major-ai-skills@2.6.0 --codex --skills ffmpeg,blender --dry-run
+npx --yes major-ai-skills@2.7.0 --codex --skills playwright,postgresql --dry-run
 ```
 
 For a different agent, use its host flag. Remove `--dry-run` to install the selected skills. The package supplies the agent instructions. Install the applications you plan to use separately.

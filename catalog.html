@@ -816,7 +816,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}p,h1,h2,h3,a{overflow-wrap:anywh
 </article>
 <article id="ai-pii-redaction-review">
 <h3><a href="#ai-pii-redaction-review">ai-pii-redaction-review</a></h3>
-<p>Privacy-review AI payloads with field-aware redaction, typed stable placeholders, leakage scans across prompts/logs/tools/RAG, and residual-risk reporting before external submission. Use before sending data to cloud LLMs or sharing traces.</p>
+<p>Review prompts, retrieval results, tool calls, logs and attachments for personal data. Minimize each payload, preserve necessary relationships and check the final export.</p>
 <pre><code>npx skills add alivirgo/Major-AI-Skills --skill ai-pii-redaction-review</code></pre>
 <a href="https://github.com/alivirgo/Major-AI-Skills/blob/master/skills/ai-pii-redaction-review/SKILL.md">Read skill instructions</a>
 </article>
@@ -1155,7 +1155,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}p,h1,h2,h3,a{overflow-wrap:anywh
 </article>
 <article id="docker">
 <h3><a href="#docker">docker</a></h3>
-<p>Build reproducible container images with BuildKit, wire Compose service graphs with real readiness gates, and debug networking, volumes, and layer-cache failures agents routinely miss.</p>
+<p>Build Docker images with BuildKit, configure Compose health checks and debug failed builds, container networking and persistent storage.</p>
 <pre><code>npx skills add alivirgo/Major-AI-Skills --skill docker</code></pre>
 <a href="https://github.com/alivirgo/Major-AI-Skills/blob/master/skills/docker/SKILL.md">Read skill instructions</a>
 </article>
@@ -1263,7 +1263,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}p,h1,h2,h3,a{overflow-wrap:anywh
 </article>
 <article id="nginx-hardening">
 <h3><a href="#nginx-hardening">nginx-hardening</a></h3>
-<p>Review Nginx reverse-proxy security settings, TLS, headers, request limits, and upstream boundaries. Use for focused hardening work.</p>
+<p>Review NGINX reverse proxies for TLS, forwarded headers, upstream identity, rate limits and response policies. Validate a staged configuration and plan rollback.</p>
 <pre><code>npx skills add alivirgo/Major-AI-Skills --skill nginx-hardening</code></pre>
 <a href="https://github.com/alivirgo/Major-AI-Skills/blob/master/skills/nginx-hardening/SKILL.md">Read skill instructions</a>
 </article>
@@ -1287,7 +1287,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}p,h1,h2,h3,a{overflow-wrap:anywh
 </article>
 <article id="postgresql">
 <h3><a href="#postgresql">postgresql</a></h3>
-<p>Design PostgreSQL schemas, indexes, and safe online migrations; diagnose locks and slow queries with EXPLAIN; configure pooling, auth, and backup/restore without PgBouncer or invalid-index traps.</p>
+<p>Read PostgreSQL query plans, design indexes, stage schema changes, diagnose locks and pooling issues, and verify restored data.</p>
 <pre><code>npx skills add alivirgo/Major-AI-Skills --skill postgresql</code></pre>
 <a href="https://github.com/alivirgo/Major-AI-Skills/blob/master/skills/postgresql/SKILL.md">Read skill instructions</a>
 </article>
@@ -1377,7 +1377,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}p,h1,h2,h3,a{overflow-wrap:anywh
 </article>
 <article id="trivy">
 <h3><a href="#trivy">trivy</a></h3>
-<p>Scan containers, filesystems, repositories, and infrastructure code with Trivy, then triage CVEs and configure CI thresholds.</p>
+<p>Use Trivy to check your own release images, dependency files and infrastructure configuration. Separate policy failures from scanner errors and verify fixes.</p>
 <pre><code>npx skills add alivirgo/Major-AI-Skills --skill trivy</code></pre>
 <a href="https://github.com/alivirgo/Major-AI-Skills/blob/master/skills/trivy/SKILL.md">Read skill instructions</a>
 </article>
@@ -1440,7 +1440,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}p,h1,h2,h3,a{overflow-wrap:anywh
 <h2>efficiency</h2>
 <article id="abbreviated-git-status">
 <h3><a href="#abbreviated-git-status">abbreviated-git-status</a></h3>
-<p>Inspect Git branch, staging, and working-tree changes with short or porcelain status output when a compact repository check is needed.</p>
+<p>Read compact Git status, separate staged and unstaged edits, spot conflicts, and parse porcelain output safely across renames and unusual paths.</p>
 <pre><code>npx skills add alivirgo/Major-AI-Skills --skill abbreviated-git-status</code></pre>
 <a href="https://github.com/alivirgo/Major-AI-Skills/blob/master/skills/abbreviated-git-status/SKILL.md">Read skill instructions</a>
 </article>
@@ -1644,7 +1644,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}p,h1,h2,h3,a{overflow-wrap:anywh
 </article>
 <article id="gitignore-respecting-search">
 <h3><a href="#gitignore-respecting-search">gitignore-respecting-search</a></h3>
-<p>Use gitignore-aware search to focus code investigation on maintained source files and exclude generated dependencies.</p>
+<p>Search a repository with ripgrep or Git, include the right tracked and untracked files, and explain missing matches caused by ignore rules.</p>
 <pre><code>npx skills add alivirgo/Major-AI-Skills --skill gitignore-respecting-search</code></pre>
 <a href="https://github.com/alivirgo/Major-AI-Skills/blob/master/skills/gitignore-respecting-search/SKILL.md">Read skill instructions</a>
 </article>
@@ -2463,19 +2463,19 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}p,h1,h2,h3,a{overflow-wrap:anywh
 <h2>testing</h2>
 <article id="playwright">
 <h3><a href="#playwright">playwright</a></h3>
-<p>Write resilient Playwright E2E tests with role locators, worker-scoped auth storageState, test isolation for shared DB data, trace-on-retry CI, and web-first assertions. Use for checkout flows, multi-user scenarios, and flaky test diagnosis.</p>
+<p>Write and debug Playwright browser tests with scoped locators, isolated accounts, network fixtures, web-first assertions and trace evidence.</p>
 <pre><code>npx skills add alivirgo/Major-AI-Skills --skill playwright</code></pre>
 <a href="https://github.com/alivirgo/Major-AI-Skills/blob/master/skills/playwright/SKILL.md">Read skill instructions</a>
 </article>
 <article id="playwright-ci">
 <h3><a href="#playwright-ci">playwright-ci</a></h3>
-<p>Configure Playwright in CI with sharding, merged reports, failure traces, seeded test data, and repeatable authentication. Use for pipeline-specific failures.</p>
+<p>Run Playwright tests in CI, isolate workers, merge shard reports and diagnose failures that disappear on retry.</p>
 <pre><code>npx skills add alivirgo/Major-AI-Skills --skill playwright-ci</code></pre>
 <a href="https://github.com/alivirgo/Major-AI-Skills/blob/master/skills/playwright-ci/SKILL.md">Read skill instructions</a>
 </article>
 <article id="vitest">
 <h3><a href="#vitest">vitest</a></h3>
-<p>Configure Vitest with fork/thread pool isolation, mock lifecycle, fake timers, coverage gates, and CI-friendly concurrency. Use for unit and component tests in Vite/Next projects; diagnose parallel flakiness from shared module state.</p>
+<p>Write Vitest unit and component tests, control asynchronous timers and mocks, measure coverage and reproduce order-dependent failures.</p>
 <pre><code>npx skills add alivirgo/Major-AI-Skills --skill vitest</code></pre>
 <a href="https://github.com/alivirgo/Major-AI-Skills/blob/master/skills/vitest/SKILL.md">Read skill instructions</a>
 </article>

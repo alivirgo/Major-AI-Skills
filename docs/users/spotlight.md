@@ -107,7 +107,7 @@ The fixture validates a local aggregation, not warehouse-scale performance, prod
 
 **Test a checkout journey without a live payment**
 
-Write resilient Playwright E2E tests with role locators, worker-scoped auth storageState, test isolation for shared DB data, trace-on-retry CI, and web-first assertions. Use for checkout flows, multi-user scenarios, and flaky test diagnosis.
+Write and debug Playwright browser tests with scoped locators, isolated accounts, network fixtures, web-first assertions and trace evidence.
 
 Developers adding repeatable browser checks to a web application.
 

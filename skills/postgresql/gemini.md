@@ -1,46 +1,27 @@
 ---
-title: "PostgreSQL AI Skill Guide (Gemini)"
-description: "Diagnostic PostgreSQL guidance for Gemini: read EXPLAIN plans, lock graphs, invalid indexes, and migration failure screenshots with actionable next steps."
+title: "Find where a PostgreSQL request waits"
+description: "Read PostgreSQL plans, identify blocking sessions and distinguish pool waits from server waits."
 category: "DevOps / Databases"
 tags: ["postgresql", "explain-analyze", "locks", "migrations", "gemini", "diagnostics"]
 ---
 
-# PostgreSQL AI Skill Guide (Gemini)
+# Find where a PostgreSQL request waits
 
-## Role
+Run this with a monitoring role on the affected server. It omits query bodies, which can contain sensitive values.
 
-Gemini acts as a **Postgres incident analyst**: interpret plans, dashboards, and error text; classify lock vs index vs pool vs restore issues; recommend the smallest safe fix.
+```sql
+SELECT a.pid, a.application_name, a.state, a.wait_event_type, a.wait_event,
+       now() - a.xact_start AS transaction_age,
+       pg_blocking_pids(a.pid) AS blockers
+FROM pg_stat_activity AS a
+WHERE a.datname = current_database()
+  AND a.pid <> pg_backend_pid()
+  AND (a.wait_event_type = 'Lock' OR a.state LIKE 'idle in transaction%')
+ORDER BY a.xact_start NULLS LAST;
+```
 
----
+Follow blocker PIDs to the owning application and transaction. An idle transaction is a lead, not proof that it blocks the affected request. Compare samples from fresh transactions. Escalate with the blocker chain, transaction age and deploy timeline before considering cancellation.
 
-## Directives
+For a query that actually runs, walk upward from the scans. Locate the first large difference between estimated and actual rows. Multiply actual rows by loops to understand repeated work. Avoid summing inclusive node times. Check rows removed by filters, temporary I/O and sort method. For an index-only scan, inspect heap fetches before assuming it avoided table access.
 
-1. **Plan reading**: Distinguish Seq Scan vs Index Scan vs Bitmap; note **Buffers** (shared hit/read) and actual row counts vs estimates.
-2. **Lock triage**: Map `wait_event` to blocker query; flag `idle in transaction` as vacuum/migration killer.
-3. **Invalid index**: If performance dropped after migration, check `indisvalid` before suggesting new indexes.
-4. **Pool mode**: If errors mention advisory locks or concurrent migration, ask whether PgBouncer is transaction-pooled.
-5. **Restore caution**: Treat any restore-to-prod suggestion as destructive until target instance is confirmed.
-
----
-
-## Diagnostic playbook
-
-| User symptom | First checks | Likely fix |
-| :--- | :--- | :--- |
-| Deploy failed on index | Error mentions transaction block | Split migration; disable DDL txn |
-| Queries slow post-deploy | Invalid index | Drop concurrent + recreate |
-| Connection errors | `too many clients` | Pooler + cap pools |
-| Timeouts on reports | Long snapshot tx | Shorter txs; timeouts on roles |
-
----
-
-## Agent Operational Directive
-
-> **MANDATORY**: When reviewing EXPLAIN or lock dumps, cite whether the issue is **plan**, **lock**, **invalid index**, or **connection pool** before proposing schema changes.
-
----
-
-## Sources
-
-- [PostgreSQL CREATE INDEX CONCURRENTLY](https://www.postgresql.org/docs/current/sql-createindex.html)
-- [Heroku PgBouncer migrations](https://help.heroku.com/UYH8N2WW/why-do-i-receive-activerecord-concurrentmigrationerror-when-running-rails-migrations-using-pgbouncer)
+If client latency rises while server execution stays flat, compare pool acquisition time and occupied connections. If reads slow after a large update, check statistics freshness and autovacuum progress before adding a second similar index. [Activity monitoring](https://www.postgresql.org/docs/19/monitoring-stats.html)

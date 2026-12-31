@@ -1,6 +1,6 @@
 ---
 name: gitignore-respecting-search
-description: "Use gitignore-aware search to focus code investigation on maintained source files and exclude generated dependencies."
+description: "Search a repository with ripgrep or Git, include the right tracked and untracked files, and explain missing matches caused by ignore rules."
 category: efficiency
 risk: safe
 source: self
@@ -10,118 +10,52 @@ tags: ["ripgrep", "grep-search", "gitignore", "search-filtering", "token-optimiz
 tools: ["claude", "cursor", "gemini", "codex", "lmstudio"]
 ---
 
-# Gitignore-Aware Search Protocol (Ripgrep over Recursive Grep)
+# Find a symbol without searching build output
 
-## Overview
-When searching a repository for a function or variable name, naive agents run unconstrained shell searches (*`grep -r "handleSubmit" .`*). 
+Start at the directory you intend to search. `git rev-parse --show-toplevel` identifies the repository root. The examples use flags shared by ripgrep 15.2 and 16.0. Check `rg --version` and `rg --type-list` if the installed tool behaves differently. [ripgrep releases](https://github.com/BurntSushi/ripgrep/releases)
 
-Standard `grep` lacks `.gitignore` awareness: it blindly searches through `.git/` object packs, 100MB `node_modules/` folders, minified bundles (`bundle.min.js`), and virtual environments (`venv/`). This causes **Search Result Flood**: dumping **500+ irrelevant vendor matches** into the context window, blowing past token limits and hallucinating changes in third-party libraries.
+## Choose the file set
 
-The **Gitignore-Aware Search Protocol** enforces the use of `ripgrep` (`rg`) or IDE `grep_search` tools that respect `.gitignore`, `.ignore`, and binary exclusion filters natively.
+| Question | Command |
+| --- | --- |
+| Which visible files mention a literal? | `rg -l -F -- 'account.id' .` |
+| Where does the TypeScript source use it? | `rg -n -F -t ts -- 'account.id' src` |
+| Which hidden workflow files run a command? | `rg --hidden -n -F -- 'npm ci' .github/workflows` |
+| What does the tracked working tree contain? | `git grep -n -F -e 'account.id' -- .` |
+| What was staged for commit? | `git grep --cached -n -F -e 'account.id' -- .` |
+| Which files are tracked or untracked and visible to Git? | `git ls-files --cached --others --exclude-standard` |
 
----
+Use `-F` for punctuation that should match literally. The `--` in ripgrep examples keeps a search like `--dry-run` from becoming an option. For a regular expression, omit `-F` and quote the pattern for the shell. Start with matching paths, then inspect focused lines. `--max-count 5` limits matching lines per file. It can still return thousands of lines across a large tree.
 
-## Unconstrained `grep -r` vs. Gitignore-Aware `ripgrep`
+## A file you expected is missing
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                 Search Trajectory Comparison                │
-│                                                             │
-│  Unconstrained `grep -r` (500 Matches / 18,000 Tokens):     │
-│  node_modules/react-dom/cjs/react-dom.production.min.js:12  │
-│  node_modules/@types/react/index.d.ts:450                   │
-│  .git/objects/pack/pack-49f82...: [Binary match]            │
-│  dist/assets/index-482.js:14                                │
-│  src/components/Form.tsx:24                                 │
-│  ↳ 18,000 tokens of vendor noise, agent edits node_modules! │
-│                                                             │
-│  Gitignore-Aware `rg "handleSubmit"` (1 Match / 25 Tokens): │
-│  src/components/Form.tsx:24:const handleSubmit = (e) => {   │
-│  ↳ 25 clean tokens, 100% focused on active source code!     │
-└─────────────────────────────────────────────────────────────┘
-```
+1. Check spelling, working directory and case. Run `rg --files src` without the type filter to see whether the file is even a candidate.
+2. For an omitted path, try `git check-ignore -v --no-index -- src/generated/client.ts`. The result names a Git pattern that would match even if the file is tracked. Check tracked status separately with `git ls-files -- src/generated/client.ts`.
+3. Inspect nested `.ignore` and `.rgignore` rules, hidden directories and symlinks. Use `rg --debug --files src` to see filtering decisions. Git and ripgrep consult different sets of rules.
+4. To inspect a specific ignored file deliberately, pass its path explicitly. To include hidden source across a tree, use `--hidden -g '!.git'`. Keep dependency and generated paths excluded when irrelevant. Directories named `dist` or `node_modules` need an applicable rule to be skipped.
 
----
+If the search is empty, report the scope and filters. A normal ripgrep search exits 1 on no matches and 2 on errors. In particular, a permissions error can leave partial matches in stdout. [Filtering guide](https://github.com/BurntSushi/ripgrep/blob/master/GUIDE.md) · [Git ignore diagnostics](https://git-scm.com/docs/git-check-ignore)
 
-## The 4 Ripgrep Efficiency Flags
+## Use the result from Python
 
-When crafting search queries or configuring agent search tools:
-
-| Flag | Purpose | Token Impact |
-| :--- | :--- | :--- |
-| **`rg "query"`** | Default gitignore-respecting search | Automatically ignores `.git`, `node_modules`, `dist`. |
-| **`-t ts -t tsx`** | Filetype filtering (`--type`) | Limits search strictly to TypeScript files. |
-| **`--max-count 5`**| Match count ceiling per file | Prevents single massive files from flooding output. |
-| **`--glob '!**/*.min.js'`** | Explicit glob exclusion | Bypasses un-gitignored minified bundles. |
-
----
-
-## Production Python Ripgrep Search Wrapper
+For automation, preserve paths with spaces, newlines and non-ASCII characters. This helper collects only filenames and raises on an incomplete search. Pass a directory as `root`.
 
 ```python
+import os
 import subprocess
-from pathlib import Path
-from typing import List, Dict
 
-def search_repo_ripgrep(query: str, root_dir: Path = Path("."), file_types: List[str] = None) -> List[Dict[str, Any]]:
-    """Executes a gitignore-aware ripgrep search with zero vendor noise."""
-    cmd = ["rg", "--json", "--max-count", "10", query]
-    
-    if file_types:
-        for ft in file_types:
-            cmd.extend(["-t", ft])
-            
-    result = subprocess.run(cmd, cwd=root_dir, capture_output=True, text=True)
-    matches = []
-    
-    for line in result.stdout.splitlines():
-        if not line:
-            continue
-        try:
-            data = json.loads(line)
-            if data.get("type") == "match":
-                match_data = data["data"]
-                matches.append({
-                    "path": match_data["path"]["text"],
-                    "line_number": match_data["line_number"],
-                    "line_content": match_data["lines"]["text"].strip()
-                })
-        except json.JSONDecodeError:
-            continue
-            
-    return matches
+def matching_paths(root, literal):
+    if not literal:
+        raise ValueError("Provide a nonempty search term")
+    result = subprocess.run(
+        ["rg", "--no-config", "--files-with-matches", "--null",
+         "--fixed-strings", "--", literal, "."],
+        cwd=root, capture_output=True,
+    )
+    if result.returncode == 1:
+        return []
+    result.check_returncode()
+    return [os.fsdecode(p) for p in result.stdout.split(b"\0") if p]
 ```
 
----
-
-## Turn-1 Search Directives for Agents
-
-When calling search tools in Antigravity IDE / Claude Code:
-
-```json
-{
-  "Query": "validateSession",
-  "SearchPath": "/path/to/project",
-  "CaseInsensitive": false,
-  "IsRegex": false,
-  "MatchPerLine": true,
-  "Includes": ["src/**", "!**/vendor/**", "!**/*.test.ts"]
-}
-```
-
----
-
-## Benchmark Comparison
-
-Searching for a common symbol in a 50,000-file repository (Next.js + 400 npm packages):
-
-| Search Tool | Matches Returned | Tokens Ingested | Execution Latency | Context Health |
-| :--- | :--- | :--- | :--- | :--- |
-| **`grep -r`** | 412 matches | 16,800 tokens | 4.8 seconds | 🚨 Context Polluted |
-| **`find + xargs grep`** | 385 matches | 15,200 tokens | 5.2 seconds | 🚨 Context Polluted |
-| **`rg "query"` (Ripgrep)**| **3 matches** | **85 tokens** | **0.08 seconds** | **✅ Pristine Context** |
-
----
-
-## Agent Operational Directive
-> **MANDATORY**: Agents must NEVER run raw `grep -r` from the root of a project. Always use gitignore-aware `grep_search` tools or `ripgrep` (`rg`) to guarantee that vendor packages and build artifacts are excluded.
+Try a tracked file, an untracked file with a space in its name, and an ignored generated copy, all containing the same literal. The first two should appear. A missing literal should return an empty list.

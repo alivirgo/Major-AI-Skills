@@ -1,91 +1,69 @@
 ---
-title: "Docker Containers & Compose AI Skill Guide (GPT & Codex)"
-description: "Operational skill for GPT/Codex to generate BuildKit Dockerfiles, Compose graphs, CI build matrices, and automated validation scripts with digest pinning and secret-safe patterns."
+title: "A two-container smoke test"
+description: "Build a non-root Node image and check a Compose dependency from a second container."
 category: "Container Build & Local Orchestration"
 tags: ["docker", "buildkit", "compose", "buildx", "gpt-codex", "ci-automation"]
 ---
 
-# Docker Containers & Compose AI Skill Guide (GPT & Codex)
+# A two-container smoke test
 
-## Overview & Engine Architecture
+Use an empty folder. The API serves a readiness response. A second container resolves the API by service name and checks its response body. Both use only built-in Node modules.
 
-GPT/Codex acts as a **Container Platform Automation Engineer**: emit **parameterized Dockerfiles**, **compose generators**, **GitHub Actions buildx pipelines**, and **pre-flight validators** (`compose config`, `nginx -t`-style build checks).
+Save as `server.mjs`.
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                 Docker Automation Stack                     │
-│  Dockerfile templates → buildx bake → registry (digest tag)   │
-│  compose.yaml linter → healthcheck contract tests             │
-│  CI: multi-arch matrix + Trivy gate + SBOM artifact           │
-└─────────────────────────────────────────────────────────────┘
-```
+```js
+import { createServer } from "node:http";
 
----
-
-## Operational Capabilities & Agent Directives
-
-1. **Generate `docker-bake.hcl` or buildx commands** with cache-to/from registry and immutable tags (`:${{ github.sha }}`).
-2. **Script compose validation**: render env, assert every `depends_on` with DB/redis has `service_healthy`.
-3. **Never emit `ENV SECRET=`**; use BuildKit `--secret` or CI secret mounts.
-4. **Emit `.dockerignore` alongside every Dockerfile** in the same PR.
-5. **Fail CI** if `latest` is the only tag on prod deploy paths.
-
----
-
-## Production Python: compose healthcheck auditor
-
-```python
-"""Fail CI if stateful dependencies lack service_healthy gates."""
-from __future__ import annotations
-
-import sys
-from pathlib import Path
-
-import yaml
-
-STATEFUL = {"postgres", "mysql", "mariadb", "redis", "mongodb", "rabbitmq", "kafka"}
-
-
-def main(compose_path: Path) -> None:
-    doc = yaml.safe_load(compose_path.read_text(encoding="utf-8")) or {}
-    services = doc.get("services") or {}
-    errors: list[str] = []
-    for name, spec in services.items():
-        depends = spec.get("depends_on") or {}
-        if not isinstance(depends, dict):
-            continue
-        for dep, cfg in depends.items():
-            dep_img = (services.get(dep) or {}).get("image", "")
-            if not any(s in dep_img.lower() for s in STATEFUL) and dep not in STATEFUL:
-                continue
-            cond = cfg.get("condition") if isinstance(cfg, dict) else None
-            if cond != "service_healthy":
-                errors.append(f"{name} -> {dep}: missing condition: service_healthy")
-            if not (services.get(dep) or {}).get("healthcheck"):
-                errors.append(f"{dep}: missing healthcheck for dependency gate")
-    if errors:
-        print("\n".join(errors))
-        raise SystemExit(1)
-    print("compose dependency gates OK")
-
-
-if __name__ == "__main__":
-    main(Path(sys.argv[1] if len(sys.argv) > 1 else "compose.yaml"))
+createServer((req, res) => {
+  if (req.url === "/ready") {
+    res.end("ready");
+    return;
+  }
+  res.writeHead(404).end();
+}).listen(8080, "0.0.0.0");
 ```
 
----
+Save as `Dockerfile`. The tag is convenient for this local test. For repeatable builds, substitute a reviewed digest for the base in both files.
 
-## Technical Troubleshooting Matrix
+```dockerfile
+# syntax=docker/dockerfile:1
+FROM node:24-bookworm-slim
+WORKDIR /app
+COPY --chown=node:node server.mjs .
+USER node
+CMD ["node", "server.mjs"]
+```
 
-| CI/build signature | Automation check | Script fix |
-| :--- | :--- | :--- |
-| Intermittent `npm ci` auth fail | Secret not mounted in build | Add `--secret id=npmrc,src=$HOME/.npmrc` |
-| amd64 deploy from arm64 laptop | Wrong default platform | `buildx build --platform linux/amd64` |
-| Layer cache never hits | `COPY .` before lockfiles | Reorder Dockerfile COPY stages |
-| Compose up flaky in CI | No start_period on DB | Patch healthcheck YAML in generator |
+Save as `compose.yaml`.
 
----
+```yaml
+services:
+  api:
+    build: .
+    ports: ["127.0.0.1:18080:8080"]
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8080/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 2s
+      timeout: 3s
+      retries: 10
+  check:
+    image: node:24-bookworm-slim
+    depends_on:
+      api:
+        condition: service_healthy
+    command:
+      - node
+      - -e
+      - "fetch('http://api:8080/ready').then(r => r.text()).then(t => process.exit(t === 'ready' ? 0 : 1)).catch(() => process.exit(1))"
+```
 
-## Agent Operational Directive
+```sh
+docker compose config --quiet
+docker compose up --build --exit-code-from check
+```
 
-> **MANDATORY**: Automate digest-pinned builds, compose config validation, and healthcheck dependency audits in CI. Never generate credential literals. Tag with git SHA and promote digest to deployment manifests.
+Expect `check` to exit 0 and Compose to stop the API. Change only the caller's URL to `/missing` to exercise the failing path. The API should become healthy and the caller should exit 1. For an interactive host check, run `docker compose up --build --wait api` and request `http://127.0.0.1:18080/ready`. Use `docker compose down` in this disposable project when finished.

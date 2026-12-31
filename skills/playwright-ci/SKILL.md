@@ -1,6 +1,6 @@
 ---
 name: playwright-ci
-description: "Configure Playwright in CI with sharding, merged reports, failure traces, seeded test data, and repeatable authentication. Use for pipeline-specific failures."
+description: "Run Playwright tests in CI, isolate workers, merge shard reports and diagnose failures that disappear on retry."
 category: testing
 risk: safe
 source: self
@@ -10,127 +10,94 @@ tags: ["playwright", "ci", "sharding", "traces", "flakes", "claude"]
 tools: ["claude", "cursor", "gemini", "codex"]
 ---
 
-# Playwright CI Reliability AI Skill Guide
+# Playwright in CI
 
-## Overview & Engine Architecture
+Reproduce the failing job before changing concurrency. Record the commit, lockfile, `npx playwright --version`, browser project, shard, worker count and target URL. Start with one worker and zero retries on the same test data. If that passes, restore parallelism and check for a shared account, conflicting fixture keys or an overloaded service.
 
-This skill complements `@playwright` with pipeline-first patterns. CI runs browsers headlessly under time pressure; flakes usually come from shared state, network races, or insufficient isolation - not "bad CI luck." Agents configure retries + trace-on-first-retry, shard large suites, merge blob reports, and upload HTML/trace artifacts for every failing job.
+## A two-shard GitHub Actions run
 
-```
-CI job matrix (shards)
-        |
- playwright test --shard=i/n
-        |
- blob report per shard
-        |
- merge-reports -> HTML
-        |
- upload traces / videos on failure
-```
+This example targets Playwright Test 1.66.1 in a project with an npm lockfile and a Chromium-only configuration. Have the project start a test app through `webServer` or use a dedicated test environment. Install every browser your projects actually use. For a containerized runner, match the Playwright image version to the lockfile. [CI setup](https://playwright.dev/docs/ci)
 
-## When to use this skill
-
-- Stabilizing Playwright suites on GitHub Actions/GitLab/etc.
-- Adding sharding and report merging
-- Capturing traces for intermittent failures
-- Designing auth/storageState reuse for CI speed
-
-## Operational directives
-
-1. Fail on flakes intentionally: fix root cause; do not raise retries forever.
-2. `trace: 'on-first-retry'` (or on) so failures are debuggable without huge happy-path artifacts.
-3. Shard by time (`--shard=x/y`) when wall clock exceeds budget; merge blob reports.
-4. Seed deterministic data; never point CI at mutable production.
-5. Install browsers in CI with `npx playwright install --with-deps` (or image cache).
-
-## `playwright.config.ts` CI sketch
+Merge these options into the existing configuration. A retry trace records the retry. To inspect an initial failure, rerun locally with `--trace on --retries=0`.
 
 ```ts
-import { defineConfig } from "@playwright/test";
-
-const isCI = !!process.env.CI;
+import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
-  fullyParallel: true,
-  forbidOnly: isCI,
-  retries: isCI ? 2 : 0,
-  workers: isCI ? 2 : undefined,
-  reporter: isCI
-    ? [["blob"], ["github"]]
-    : [["list"], ["html", { open: "never" }]],
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 1 : 0,
+  workers: process.env.CI ? 1 : undefined,
   use: {
-    baseURL: process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3000",
-    trace: isCI ? "on-first-retry" : "on-first-retry",
-    screenshot: "only-on-failure",
-    video: "retain-on-failure",
-  },
-  webServer: {
-    command: "npm run start",
-    url: "http://127.0.0.1:3000",
-    reuseExistingServer: !isCI,
-    timeout: 120_000,
+    trace: process.env.CI ? 'on-first-retry' : 'retain-on-failure',
+    screenshot: 'only-on-failure',
   },
 });
 ```
 
-## GitHub Actions shard sketch
+Save the workflow under `.github/workflows/`. The merge job downloads all available shard archives into one directory. Keep the test jobs as required checks so a successful merge cannot hide a failed suite.
 
 ```yaml
-strategy:
-  fail-fast: false
-  matrix:
-    shardIndex: [1, 2, 3, 4]
-    shardTotal: [4]
-steps:
-  - run: npx playwright install --with-deps
-  - run: npx playwright test --shard=${{ matrix.shardIndex }}/${{ matrix.shardTotal }}
-  - uses: actions/upload-artifact@v4
-    if: always()
-    with:
-      name: blob-report-${{ matrix.shardIndex }}
-      path: blob-report
+name: Browser tests
+on: [pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --reporter=blob --shard=${{ matrix.shard }}/2
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: blob-${{ matrix.shard }}
+          path: blob-report/*.zip
+          if-no-files-found: error
+          retention-days: 3
+  report:
+    needs: test
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: blob-*
+          path: reports
+          merge-multiple: true
+      - run: npx playwright merge-reports --reporter=html reports
+      - uses: actions/upload-artifact@v7
+        with:
+          name: browser-report
+          path: playwright-report/
+          retention-days: 3
+      - name: Check both shards contributed
+        run: test "$(find reports -name '*.zip' | wc -l)" -eq 2
 ```
 
-Merge job:
+## When the report looks wrong
 
-```bash
-npx playwright merge-reports --reporter html ./all-blob-reports
-```
+- **One shard does all the work.** By default files are scheduling units. Split oversized files, or enable `fullyParallel` once each test owns its data. Compare elapsed time and test counts per shard. Sharding does not predict individual test durations.
+- **Same test fails only in parallel.** Include the CI run, shard and parallel worker index in mutable account leases or seeded record keys. A worker index alone can repeat across machines. Generate storage state inside each job and exclude it from artifacts.
+- **Retries pass.** Inspect the original error and retry trace together. Reproduce with `npx playwright test --workers=1 --retries=0 --repeat-each=5` on the affected file. Use `--fail-on-flaky-tests` when the team requires a clean first attempt.
+- **Missing results.** Check for a failure before the runner started, a changed output directory or an empty shard. Compare discovered cases with `npx playwright test --list`. Keep traces and reports access-controlled because they may contain request data.
 
-## Flake triage checklist
-
-```
-- [ ] Test uses web-first assertions (no raw sleep)
-- [ ] No shared mutable user across parallel workers
-- [ ] storageState generated once per shard/job, not per test UI login
-- [ ] Network to third parties mocked or stubbed when unstable
-- [ ] Trace from retry inspected in Trace Viewer
-```
-
-## Common pitfalls
-
-| Pitfall | Why it hurts | Fix |
-| --- | --- | --- |
-| Unlimited retries | Hides real bugs | Cap retries; fix flakes |
-| No artifacts on failure | Unactionable CI red | Upload trace/html |
-| One giant serial suite | Slow feedback | Parallel + shard |
-| Hitting prod APIs | Non-deterministic | Ephemeral env + seeds |
-
-## Best practices
-
-- Tag smoke vs full suite; run smoke on every PR, full on main/nightly.
-- Quarantine known flakes with an expiry issue - do not leave forever.
-- Keep browsers version-locked via Playwright package version.
-- Prefer `getByRole` locators so refactors break loudly, not flakily.
-
-## Limitations
-
-- Some third-party widgets remain nondeterministic even with good practices.
-- GPU/video codec differences across CI images can affect screenshots.
-- Extremely large traces need retention policies to control storage cost.
-
-## Related skills
-
-- `@playwright` - locators, fixtures, local debugging
-- `@vercel` - testing preview deployment URLs from CI
-- `@github-actions` - broader workflow authoring when present
+Test the workflow with two independent spec files. Make one assertion fail in a scratch branch. Both archives should arrive, the report should show the failure and the test job should stay red. [Sharding and merging](https://playwright.dev/docs/test-sharding) · [Trace viewer](https://playwright.dev/docs/trace-viewer)

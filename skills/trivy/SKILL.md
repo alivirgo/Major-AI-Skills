@@ -1,6 +1,6 @@
 ---
 name: trivy
-description: "Scan containers, filesystems, repositories, and infrastructure code with Trivy, then triage CVEs and configure CI thresholds."
+description: "Use Trivy to check your own release images, dependency files and infrastructure configuration. Separate policy failures from scanner errors and verify fixes."
 category: devops
 risk: safe
 source: self
@@ -10,101 +10,53 @@ tags: ["trivy", "security", "cve", "container-scan", "iac", "sbom"]
 tools: ["claude", "cursor", "gemini", "codex"]
 ---
 
-# Aqua Trivy Vulnerability Scanning AI Skill Guide
+# Trivy release checks
 
-## Overview
+Use the version pinned in CI and record `trivy --version` with the report. The commands below target [Trivy 0.77.0](https://github.com/aquasecurity/trivy/releases/tag/v0.77.0). Capture the source revision or immutable image digest, platform, database timestamp, enabled scanners and any exception file. These details explain why two reports for the same tag may differ.
 
-Trivy scans container images, filesystems, Git repos, Kubernetes manifests, and Terraform/CloudFormation for OS packages, language libraries, secrets, and misconfigurations. It is widely used as a CI gate. Agents should report **actionable** findings (fixable base, upgraded package) and avoid failing builds on unfixed noise without a documented policy.
+## Choose the artifact that answers the question
 
-```
-Target (image | fs | repo | k8s)
-        |
-        v
-Trivy DB + checks
-        |
-        +--> vulnerabilities (CVE)
-        +--> misconfig / secrets
-        +--> SBOM (optional)
-```
+- **Which dependencies are declared?** Run `trivy fs --scanners vuln .` from the checked-out project root. Check that the expected lockfiles appear in the results.
+- **What did we ship?** Use the final runtime image digest from the build. A multi-stage build can leave development dependencies behind or introduce additional packages in the last stage. For a multi-platform release, check each shipped platform.
+- **What configuration will deploy?** Run `trivy config ./deploy` on the intended manifests. If templates are involved, check which values and overlays produced the rendered files.
+- **Did confidential material enter the build context?** Use a separate restricted `trivy fs --scanners secret .` job on the project's own files. Treat the report as sensitive. Route confirmed exposures to the credential owner and track replacement independently of removing the file.
 
-## When to use
+## Keep the evidence when CI blocks a build
 
-- Scanning images before registry push or cluster deploy
-- Adding CI security gates with severity thresholds
-- Generating SBOM artifacts for compliance
-- Triaging whether a CVE is reachable / fixed upstream
+Save this as `check_image.py` and pass the reviewed image reference as its argument. Run it in a fresh artifact directory per build. This example blocks high and critical package findings, including those awaiting a fix. Adjust the threshold to the project's policy. The explicit finding exit code lets a CI job report an unavailable registry separately.
 
-## Operational directives
+```python
+import json
+import subprocess
+import sys
+from pathlib import Path
 
-1. Pin Trivy version in CI; cache the vulnerability DB between jobs.
-2. Fail on `CRITICAL`/`HIGH` by policy; document ignores with expiry reasons.
-3. Prefer scanning by image digest, not mutable tags.
-4. Separate vuln results from misconfig/secret scanners in reports.
-5. Never suppress secrets findings without rotating the leaked credential.
+def check_image(image, report):
+    if report.exists():
+        raise FileExistsError("Use a fresh report path for each run")
+    result = subprocess.run([
+        "trivy", "image", "--scanners", "vuln",
+        "--severity", "HIGH,CRITICAL", "--exit-code", "42",
+        "--format", "json", "--output", str(report), image,
+    ])
+    if result.returncode not in (0, 42):
+        raise RuntimeError(f"Scan incomplete, Trivy exited {result.returncode}")
+    data = json.loads(report.read_text(encoding="utf-8"))
+    if not data.get("ArtifactName"):
+        raise ValueError("Report has no artifact identity")
+    print("Release blocked by policy" if result.returncode else "Threshold passed")
+    return result.returncode
 
-## Concrete examples
-
-### Image and filesystem scans
-
-```bash
-trivy image ghcr.io/example/api:1.4.2
-trivy image --severity HIGH,CRITICAL --exit-code 1 ghcr.io/example/api@sha256:...
-trivy fs --scanners vuln,secret,misconfig .
-trivy repo --severity HIGH,CRITICAL https://github.com/example/api
+if __name__ == "__main__":
+    sys.exit(check_image(sys.argv[1], Path("trivy-high.json")))
 ```
 
-### CI-friendly JSON + SARIF
+Keep the JSON even when the job fails. It contains only the selected severities. If the team also needs an inventory, generate an SBOM separately for the same digest using `trivy image --format spdx-json --output sbom.spdx.json` followed by the image reference. [Reporting](https://trivy.dev/docs/latest/guide/configuration/reporting/)
 
-```bash
-trivy image -f json -o trivy.json ghcr.io/example/api:1.4.2
-trivy image -f sarif -o trivy.sarif ghcr.io/example/api:1.4.2
-trivy image --format spdx-json -o sbom.spdx.json ghcr.io/example/api:1.4.2
-```
+## Review and close a finding
 
-### Ignore file (time-boxed)
+1. Match the package, installed version, affected path and advisory source. For an OS package, check the distribution's fixed version. For a language dependency, trace the lockfile back to the direct dependency that controls it.
+2. Rebuild the affected stage. Check the new digest and rescan under the same policy. If the advisory persists, look for a second copy or a different platform. Record database updates between runs.
+3. For a justified exception, record owner, reason, scope and review date. Pass `--ignorefile .trivyignore.yaml` explicitly for YAML rules. Limit the exception to the intended package or path and use `expired_at`. Compare the filtered result with the restricted raw report before accepting the rule. [Filtering](https://trivy.dev/docs/latest/guide/configuration/filtering/)
 
-```yaml
-# .trivyignore.yaml
-vulnerabilities:
-  - id: CVE-2024-12345
-    paths:
-      - "usr/lib/libexample.so"
-    expired_at: "2026-09-30"
-    statement: "Waiting on upstream base image 1.5; tracked in JIRA-100"
-```
-
-### Kubernetes / config
-
-```bash
-trivy k8s cluster --severity HIGH,CRITICAL --report summary
-trivy config ./deploy/k8s
-```
-
-## Triage table
-
-| Finding type | Typical remediations |
-| :--- | :--- |
-| Distro package CVE | Rebuild on newer base (`alpine:3.20`, distroless) |
-| App library CVE | Bump lockfile dependency; rebuild |
-| Secret in image | Rotate; rewrite history/layers; use BuildKit secrets |
-| K8s misconfig | Fix securityContext, capabilities, root FS |
-
-## Best practices
-
-1. Scan both build images and final runtime images (multi-stage).
-2. Publish SBOM beside the image digest in the registry/CI artifacts.
-3. Track mean-time-to-remediate for CRITICAL separately from informational noise.
-4. Combine with admission policy (optional) - Trivy alone is not runtime enforcement.
-
-## Limitations
-
-- Not all CVEs are exploitable in context; still require human risk acceptance.
-- DB freshness matters - stale caches miss new advisories.
-- IaC checks are heuristics; not a full cloud security posture platform.
-
-## Related skills
-
-- `docker` - rebuild images after base/package bumps
-- `kubernetes` - workload hardening after `trivy k8s` findings
-- `packer` - scan golden images/AMIs via filesystem export where applicable
-- `argocd` / `fluxcd` - block bad digests before sync
+An empty report needs a coverage check. Confirm Trivy recognized the OS and expected package sources, the DB was available and the target was supported. Escalate an unsupported base image or failed DB refresh as an incomplete review.

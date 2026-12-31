@@ -14,7 +14,7 @@
 
 - Total skills: 412
 - Days: 42
-- Completed: 128
+- Completed: 133
 
 ## Day 1
 
@@ -194,13 +194,13 @@
 - [ ] 5. swift (development)
 - [ ] 6. kotlin (development)
 - [ ] 7. tauri (cross-platform)
-- [ ] 8. playwright-ci (testing)
+- [x] 8. playwright-ci (testing)
 - [x] 9. owasp-asvs (development)
 - [ ] 10. snyk (devops)
 
 ## Day 15
 
-- [ ] 1. trivy (devops)
+- [x] 1. trivy (devops)
 - [ ] 2. semgrep (development)
 - [ ] 3. codeql (development)
 - [ ] 4. dependabot-config (devops)
@@ -260,7 +260,7 @@
 - [ ] 6. autopsy (digital-forensics)
 - [ ] 7. encase (digital-forensics)
 - [ ] 8. ftk (digital-forensics)
-- [ ] 9. nginx-hardening (devops)
+- [x] 9. nginx-hardening (devops)
 - [ ] 10. gpg-signing (devops)
 
 ## Day 20
@@ -423,7 +423,7 @@
 
 - [ ] 1. write-polite-tough-feedback (common-sense)
 - [ ] 2. write-step-by-step-how-to (common-sense)
-- [ ] 3. abbreviated-git-status (efficiency)
+- [x] 3. abbreviated-git-status (efficiency)
 - [ ] 4. agentic-token-efficiency-master-rule (efficiency)
 - [ ] 5. ansi-strip-logger (efficiency)
 - [ ] 6. artifact-reuse-pattern (efficiency)
@@ -466,7 +466,7 @@
 - [ ] 4. direct-tool-selection (efficiency)
 - [ ] 5. early-exit-evaluation (efficiency)
 - [ ] 6. exit-code-fast-checking (efficiency)
-- [ ] 7. gitignore-respecting-search (efficiency)
+- [x] 7. gitignore-respecting-search (efficiency)
 - [ ] 8. graphql-introspection-trimmer (efficiency)
 - [ ] 9. gzip-compressed-http-payloads (efficiency)
 - [ ] 10. head-tail-log-clipping (efficiency)

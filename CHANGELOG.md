@@ -1,5 +1,11 @@
 ﻿# Changelog
 
+## 2.7.0
+
+- Updated 40 of the 412 skills, including existing GPT and Gemini variants and bundled plugin copies.
+- Added worked examples for Playwright browser tests and CI reports, Vitest timers, PostgreSQL query plans, Docker readiness, NGINX proxy settings and Git status parsing.
+- Expanded guidance for CAD exports, CRM and ERP data changes, team workspaces, privacy reviews and incident response. [Release notes and verification details](https://github.com/alivirgo/Major-AI-Skills/blob/v2.7.0/docs/releases/v2.7.0.md)
+
 ## 2.6.0
 
 - Updated 20 application skills for current tool releases, including CAD exchange, motion graphics and video delivery, infrastructure and API testing, analytics, and model inference.

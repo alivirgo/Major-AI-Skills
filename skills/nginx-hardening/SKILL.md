@@ -1,6 +1,6 @@
 ---
 name: nginx-hardening
-description: "Review Nginx reverse-proxy security settings, TLS, headers, request limits, and upstream boundaries. Use for focused hardening work."
+description: "Review NGINX reverse proxies for TLS, forwarded headers, upstream identity, rate limits and response policies. Validate a staged configuration and plan rollback."
 category: devops
 risk: safe
 source: self
@@ -10,136 +10,58 @@ tags: ["nginx", "hardening", "tls", "rate-limit", "reverse-proxy", "security-hea
 tools: ["claude", "cursor", "gemini", "codex"]
 ---
 
-# NGINX Reverse Proxy Hardening AI Skill Guide
+# NGINX reverse proxy hardening
 
-## Overview
+Draw the path of one request before changing directives. Mark where TLS terminates, which peers NGINX trusts, where the client address comes from and which component sets response headers. Start from `nginx -V` and the rendered configuration of the deployment. Inspect `nginx -T` locally since included files may contain secrets. The upstream releases reviewed here are stable 1.30.9 and mainline 1.31.11. Check vendor backports and compiled modules for packaged builds. [NGINX downloads](https://nginx.org/en/download.html)
 
-This skill focuses on **edge hardening** for NGINX as a reverse proxy or ingress TLS terminator - not general static-site or PHP app cookbook material (see related `nginx` skill for broader NGINX usage). Hardening means enforcing modern TLS, security headers, rate limits, body size caps, careful `proxy_*` buffering, and denying abusive request patterns before they reach upstreams.
+## Establish the trust boundary
 
-```
-Internet clients
-      |
-      v
-NGINX edge (TLS + rate limit + headers)
-      |
-      v
-Upstream (app / API gateway / k8s service)
-```
+For a public edge receiving clients directly, overwrite forwarded identity headers consumed by the application. For a proxy behind a load balancer, configure the real IP module only for the known proxy addresses and header contract. Verify the resulting address with an ordinary staging request. If every visitor appears as the same load balancer, per-address limits will throttle them together.
 
-## When to use
+Choose a fixed upstream and an expected host. Decide which server handles unmatched hostnames on each listener. For HTTPS upstreams, enable certificate verification, give NGINX the trusted CA bundle and match `proxy_ssl_name` to the certificate. Enable `proxy_ssl_server_name` when the upstream requires SNI. [Proxy directives](https://nginx.org/en/docs/http/ngx_http_proxy_module.html)
 
-- Placing NGINX in front of APIs or web apps as TLS reverse proxy
-- Adding rate limits, connection limits, and request size guards
-- Tightening cipher suites, HSTS, and security headers
-- Reviewing proxy configs for header injection / SSRF-ish misrouting risks
+## Test a route in isolation
 
-## Operational directives
-
-1. Terminate TLS at the edge with strong protocols (`TLSv1.2`/`TLSv1.3` only).
-2. Set explicit `client_max_body_size` and timeouts; never leave unlimited upload defaults on public APIs.
-3. Prefer `limit_req` + `limit_conn` on login and expensive routes.
-4. Pass only required headers upstream; override `Host` / `X-Forwarded-*` deliberately.
-5. Validate config with `nginx -t` before reload; use graceful reload.
-
-## Concrete examples
-
-### TLS reverse proxy core
+This standalone `nginx.conf` binds only to loopback. It assumes an HTTP test service on port 18081 that accepts `/api/` paths. The two-request rate and body limit are illustrative. Measure the expected traffic and payloads before choosing production values.
 
 ```nginx
-# /etc/nginx/conf.d/api.conf
-limit_req_zone $binary_remote_addr zone=api_per_ip:10m rate=10r/s;
-limit_conn_zone $binary_remote_addr zone=addr:10m;
+events {}
+http {
+    limit_req_zone $binary_remote_addr zone=per_client:1m rate=2r/s;
+    server {
+        listen 127.0.0.1:18080;
+        server_name localhost;
+        add_header X-Content-Type-Options nosniff always;
 
-upstream api_upstream {
-  server 10.0.1.10:8080 max_fails=3 fail_timeout=30s;
-  keepalive 32;
-}
-
-server {
-  listen 443 ssl http2;
-  server_name api.example.com;
-
-  ssl_certificate     /etc/ssl/certs/api.fullchain.pem;
-  ssl_certificate_key /etc/ssl/private/api.key;
-  ssl_protocols       TLSv1.2 TLSv1.3;
-  ssl_prefer_server_ciphers off;
-
-  add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
-  add_header X-Content-Type-Options "nosniff" always;
-  add_header Referrer-Policy "no-referrer" always;
-  add_header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'" always;
-
-  client_max_body_size 1m;
-  client_body_timeout 10s;
-  client_header_timeout 10s;
-
-  location /login {
-    limit_req zone=api_per_ip burst=20 nodelay;
-    limit_conn addr 10;
-    proxy_pass http://api_upstream;
-    include proxy_params_hardened.conf;
-  }
-
-  location / {
-    limit_req zone=api_per_ip burst=40 nodelay;
-    proxy_pass http://api_upstream;
-    include proxy_params_hardened.conf;
-  }
+        location /api/ {
+            client_max_body_size 1m;
+            limit_req zone=per_client burst=5 nodelay;
+            limit_req_dry_run on;
+            limit_req_status 429;
+            proxy_connect_timeout 3s;
+            proxy_read_timeout 30s;
+            proxy_set_header Host localhost;
+            proxy_set_header X-Forwarded-For $remote_addr;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header Forwarded "";
+            proxy_pass http://127.0.0.1:18081;
+        }
+        location / { return 404; }
+    }
 }
 ```
 
-### Hardened proxy params
+With no URI after the upstream address, `/api/items` reaches this backend as `/api/items`. A trailing slash on this simple prefix mapping would replace the matched prefix with `/`. Dry run records excess requests while allowing them through. Review `$limit_req_status` in a staging log before enabling enforcement. A 429 is expected only after enforcement. [Rate limiting](https://nginx.org/en/docs/http/ngx_http_limit_req_module.html)
 
-```nginx
-# /etc/nginx/proxy_params_hardened.conf
-proxy_http_version 1.1;
-proxy_set_header Connection "";
-proxy_set_header Host $host;
-proxy_set_header X-Real-IP $remote_addr;
-proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-proxy_set_header X-Forwarded-Proto $scheme;
-proxy_hide_header X-Powered-By;
-proxy_read_timeout 30s;
-proxy_connect_timeout 5s;
-proxy_send_timeout 30s;
-proxy_buffering on;
-```
+## Apply the policy to the real listener
 
-### Validate and reload
+- On the TLS terminator, confirm certificate chain, hostname and renewal. Configure TLS 1.2 and 1.3 on the appropriate default listener. Use `http2 on;` on supported builds if the service needs HTTP/2. Set HSTS on HTTPS only after confirming continued HTTPS availability. Include subdomains only when all of them are ready.
+- Check success, redirect and error responses. A nested `add_header` normally replaces inherited headers. For versions supporting `add_header_inherit merge;`, review merged headers for duplicates. Use a content policy designed for the actual page. [Header inheritance](https://nginx.org/en/docs/http/ngx_http_headers_module.html)
+- Set upload limits per route. Give streaming and WebSocket endpoints their own buffering, timeout and upgrade handling. Check an upload and an idle stream before sharing defaults across routes.
 
-```bash
-nginx -t
-nginx -s reload
-curl -I https://api.example.com/health
-openssl s_client -connect api.example.com:443 -servername api.example.com </dev/null 2>/dev/null | openssl x509 -noout -dates
-```
+## Verify and revert
 
-## Hardening checklist table
+Test the candidate with the same binary, prefix, modules and configuration path as the running service. `nginx -t` checks configuration and referenced files. Verify upstream behavior separately. In the loopback example, expect `/` to return 404 with `nosniff`. For `/api/items` check the backend's received path, client address and status. A 502 points first to the upstream or its protocol.
 
-| Control | Target |
-| :--- | :--- |
-| TLS | 1.2+ only; valid chain; HSTS |
-| Methods | Deny unexpected verbs if API is POST-only |
-| Size | Small `client_max_body_size` per route class |
-| Rate | Separate zones for auth vs read APIs |
-| Upstream | Fixed servers or resolved private DNS; no open proxy |
-
-## Best practices
-
-1. Redirect `:80` to `:443` without serving sensitive content on cleartext.
-2. Keep OCSP stapling / automated renewals working (pair with Let's Encrypt skill).
-3. Log `$request_id` / trace headers for abuse forensics; avoid logging secrets.
-4. Run NGINX as non-root where packaging allows; restrict config file perms on keys.
-
-## Limitations
-
-- Rate limits are coarse IP-based; behind CDNs you must key on real client IP carefully.
-- WAF rulesets are out of scope - use a dedicated WAF when required.
-- HTTP/3 / QUIC depends on build and OS support.
-
-## Related skills
-
-- `nginx` - general NGINX configuration and serving patterns
-- `lets-encrypt` - certificate issuance/renewal for the edge
-- `cloudflare-dns` - DNS + optional CDN in front of origin
-- `opentelemetry` - propagate trace headers through proxy
+Save the previous configuration and deployment revision. After an authorized graceful reload through the service manager, recheck the active listener, error log, upstream failures and normal traffic. Restore the previous revision and retest it if known-good requests fail.

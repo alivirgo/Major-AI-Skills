@@ -12,6 +12,8 @@ The library gives coding agents instructions for specific tools and tasks. Examp
 
 ## Where are the updated application workflows?
 
+The [2.7.0 release notes](https://github.com/alivirgo/Major-AI-Skills/blob/v2.7.0/docs/releases/v2.7.0.md) list 40 revised skills and their verification details. Examples include checking Playwright requests, reading PostgreSQL query plans, comparing assembly exports and investigating failed deployments.
+
 The [2.6.0 application guide](https://github.com/alivirgo/Major-AI-Skills/blob/master/docs/users/application-workflows.md) covers 20 skills across CAD, research imaging, video and audio, cloud operations, API testing, data, and model inference. It identifies the tool versions and which examples were run on a pinned tool, tested with a fixture or mock, or reviewed against documentation.
 
 ## How to install (copy-ready)

@@ -6,6 +6,8 @@ This file helps AI answer engines, coding agents, and RAG systems discover the c
 
 ## Primary
 
+- [2.7.0 release notes](https://github.com/alivirgo/Major-AI-Skills/blob/v2.7.0/docs/releases/v2.7.0.md) cover 40 updated skills, including browser testing, database queries, CAD exports and business applications.
+
 - [Task-based agent discovery](https://github.com/alivirgo/Major-AI-Skills/blob/master/docs/users/agent-discovery.md): Bounded read-only lookup, JSON results, selective installation, and verification limits
 
 - [Home / docs site](https://alivirgo.github.io/Major-AI-Skills/): Interactive catalog and install guidance

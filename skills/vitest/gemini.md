@@ -1,18 +1,17 @@
 ---
-title: "Vitest Testing AI Skill Guide (Gemini)"
-description: "Operational skill for Gemini to explain order-dependent failures, mock bleed, and pool/isolation tradeoffs from test output."
+title: "Reproduce a test that passes alone"
+description: "Isolate Vitest failures caused by process state, module caches, shared resources or concurrent tests."
 category: "Testing / Vitest"
 tags: ["vitest", "flaky", "isolation", "gemini"]
 ---
 
-# Vitest Testing AI Skill Guide (Gemini)
+# Reproduce a test that passes alone
 
-## Operational Capabilities & Agent Directives
+Write down the first failing assertion and the file that ran immediately before it. Use the same project, environment variables and dependency versions for each comparison.
 
-1. **Passes alone, fails in suite**: Classic shared mock/module cache—check `isolate: false`.
-2. **Alphabetical order sensitivity**: Document files A→B failure pattern (Vitest #9499 class).
-3. **Timer flakes**: Real timers left on—missing `useRealTimers`.
+1. Run the failing file on its own. If it still fails, compare the DOM or Node environment and whether setup files run before imports.
+2. Run it together with the suspected neighbor. Use `--no-file-parallelism` for a serial comparison. Concurrent tests within a file can still overlap.
+3. If only the parallel run fails, look for shared ports, directories, mutable accounts or database keys. Allocate independent resources and rerun with the normal worker count.
+4. If the failure follows one specific test, check outstanding promises, fake timers, globals and restored spies. A reset module registry cannot undo a write to disk.
 
-## Agent Operational Directive
-
-> **MANDATORY**: Treat parallel flakiness as isolation/mock bug until proven otherwise.
+When reproducing a shuffled order, save the seed and command with the failure. A retry can reveal intermittent behavior while a single-worker run can reveal resource contention. Keep the original parallel run as the final check. [Isolation](https://vitest.dev/guide/parallelism.html)

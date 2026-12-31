@@ -1,6 +1,6 @@
 ---
 name: vitest
-description: "Configure Vitest with fork/thread pool isolation, mock lifecycle, fake timers, coverage gates, and CI-friendly concurrency. Use for unit and component tests in Vite/Next projects; diagnose parallel flakiness from shared module state."
+description: "Write Vitest unit and component tests, control asynchronous timers and mocks, measure coverage and reproduce order-dependent failures."
 category: testing
 risk: safe
 source: self
@@ -10,129 +10,29 @@ tags: ["vitest", "testing", "unit-test", "vite", "isolation", "mocks", "coverage
 tools: ["claude", "cursor", "gemini", "codex"]
 ---
 
-# Vitest High-Performance Testing AI Skill Guide (Claude)
+# Vitest
 
-## Overview & Engine Architecture
+Start with the project's test script, Vitest and Vite versions, Node runtime and selected project. Vitest 5 requires Node 22.12 or newer and Vite 6.4 or newer. Check the installed lockfile before changing a shared project. [Migration guide](https://vitest.dev/guide/migration/) · [Vitest 5.1](https://vitest.dev/blog/vitest-5-1.html)
 
-Vitest reuses **Vite's transform pipeline** for fast ESM/TS tests. Tests run in a **pool** (`forks` default in Vitest 2+, or `threads`) with **per-file isolation** by default—each file gets a clean module registry unless `isolate: false`.
+## Pick the test boundary
 
-Claude operates as a Principal Quality Engineer: **mock reset discipline**, **fork isolation vs speed tradeoffs**, **fake timers**, and **coverage thresholds in CI**.
+Use the Node environment for pure functions and server code. Use a DOM environment for component behavior that needs document APIs. For layout, native focus behavior or browser-only dependencies, use Browser Mode or the project's browser suite. A mock DOM cannot establish where an element renders.
 
-```
-vitest.config.ts
-  → pool (forks | threads | vmThreads)
-  → per-file isolation (default true)
-  → happy-dom/jsdom for components
-  → v8 coverage + thresholds
-```
+Write the assertion against the public result. If the bug is an extra request, assert the call count and arguments as well. For a promise, await the assertion or return it to the runner. For debounced work, check both sides of the deadline with [a controlled clock](gpt.md).
 
----
+## Give each test its own state
 
-## When to use / when not to
+| Need | Mechanism |
+| --- | --- |
+| Forget calls but keep a mock implementation | `mockClear()` |
+| Clear calls and reset a mock to its initial behavior | `mockReset()` |
+| Put a spied-on method back on the object | `mockRestore()` on that spy |
+| Read a different environment at module load | Stub the environment, reset the module cache and dynamically import the module. Undo the stub afterward. |
 
-**Use when**
+Module mocks are hoisted. Use `vi.hoisted` for shared factory state or `vi.doMock` before a dynamic import. A top-level import has already evaluated by the time the test body runs. Prefer passing a dependency explicitly when that keeps it local to one test.
 
-- Vite, Vitest-native, or Next.js projects already on Vite tooling.
-- Fast watch mode and ESM-native mocking.
+## Run a useful failure check
 
-**Do not use when**
+Use `npx vitest run` for a single CI pass. Narrow to a file and a test with `npx vitest run src/search.test.ts -t debounce`. In 5.1, `--last-failed` can reuse local failure history. Run the complete affected suite before reporting success.
 
-- Jest is mandated with custom transformers the team won't migrate—don't dual-run without reason.
-
----
-
-## Operational Capabilities & Agent Directives
-
-1. **Default `pool: 'forks'`** for stability; switch to `threads` only after green CI with isolation on.
-2. **`isolate: false` is opt-in speed**—requires `restoreMocks`, no leaking `vi.mock` across files; expect order-dependent bugs if careless (GitHub #9499, #11152).
-3. **`clearMocks` / `mockReset` / `restoreMocks`** in config or `afterEach`; call `vi.useRealTimers()` after fake timers.
-4. **No real sleeps**—`vi.useFakeTimers()` + `vi.advanceTimersByTime`.
-5. **Path aliases** must match Vite (`resolve.alias` or `vite-tsconfig-paths`).
-6. **CI cores**: cap `poolOptions.forks.maxThreads` on 2-core runners.
-7. **`process.nextTick` mocking** incompatible with `pool: forks`—use threads if you must mock it.
-
----
-
-## Production config sketch
-
-```typescript
-import { defineConfig } from "vitest/config";
-import path from "node:path";
-
-export default defineConfig({
-  resolve: { alias: { "@": path.resolve(__dirname, "./src") } },
-  test: {
-    environment: "happy-dom",
-    pool: "forks",
-    isolate: true,
-    restoreMocks: true,
-    coverage: {
-      provider: "v8",
-      thresholds: { lines: 85, branches: 80 },
-    },
-  },
-});
-```
-
-Mock + timers:
-
-```typescript
-beforeEach(() => {
-  vi.useFakeTimers();
-  vi.clearAllMocks();
-});
-afterEach(() => {
-  vi.useRealTimers();
-});
-```
-
----
-
-## Technical Troubleshooting Matrix
-
-| Issue | Root cause | Fix |
-| :--- | :--- | :--- |
-| **`document is not defined`** | No DOM env | `environment: 'happy-dom'` |
-| **Flaky parallel failures** | Shared module mock with `isolate: false` | Re-enable isolation or fix mock scope |
-| **Wrong mock in unrelated file** | Module cache + `isolate: false` | `pool: forks` + `isolate: true` |
-| **Can't find `@/`** | Missing alias | vitest `resolve.alias` |
-| **CI OOM / slow** | Too many threads | Lower `maxThreads` |
-
----
-
-## Best practices
-
-- Share Vite plugins with app config via merged `defineConfig`.
-- Prefer `vi.spyOn` for partial mocks when factories leak across files.
-- Component tests: Testing Library + roles.
-- Run `vitest run --coverage` in CI; watch locally.
-
----
-
-## Limitations
-
-- Not a browser E2E runner—pair with `@playwright`.
-- Native modules may require forks over threads.
-- Snapshot churn—review intentionally, don't blind `-u` in CI.
-
----
-
-## Related skills
-
-- `@react` — component behavior under test
-- `@nextjs` — vitest + Next monorepo setup
-- `@playwright` — E2E layer above unit tests
-
----
-
-## Agent Operational Directive
-
-> **MANDATORY**: Keep default file isolation unless the suite proves clean teardown. Reset mocks and timers between tests. Never use real `setTimeout` sleeps for assertions. Treat `isolate: false` flakiness as a test design bug, not "Vitest randomness."
-
----
-
-## Sources
-
-- [Vitest improving performance / isolation](https://vitest.dev/guide/improving-performance)
-- [Vitest 2 migration — default pool forks](https://vitest.dev/guide/migration)
-- GitHub: [#9499 test sequence mocks](https://github.com/vitest-dev/vitest/issues/9499), [#11152 isolate false mock bleed](https://github.com/vitest-dev/vitest/issues/11152)
+When tests disagree between runs, follow the [isolation checks](gemini.md). Include the command, failing title, expected and actual behavior, and whether the test fails by itself.
