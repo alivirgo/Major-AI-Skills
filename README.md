@@ -59,7 +59,9 @@ Major AI Skills is an open-source library of **412 `SKILL.md` playbooks** for Cl
 
 <div align="center">
 
-[![Major AI Skills Animated Snake Terminal](https://cdn.jsdelivr.net/gh/alivirgo/Major-AI-Skills@master/assets/snake-text.svg)](https://github.com/alivirgo/Major-AI-Skills)
+[![A pixel snake eats the featured workflows one letter at a time](https://cdn.jsdelivr.net/gh/alivirgo/Major-AI-Skills@master/assets/snake-text.svg)](https://alivirgo.github.io/Major-AI-Skills/snake.html)
+
+[Play README Snake](https://alivirgo.github.io/Major-AI-Skills/snake.html) · Tap a word or use the arrow keys to steer.
 
 </div>
 

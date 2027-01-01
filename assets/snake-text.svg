@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="832" height="318" viewBox="0 0 832 318" role="img" aria-labelledby="name description">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="832" height="420" viewBox="0 0 832 420" role="img" aria-labelledby="name description">
   <title id="name">Major AI Skills · Terminal Snake</title>
-  <desc id="description">A mint green snake eats three pixel apples. Each bite highlights a skill in the command below and scores 100 points.</desc>
+  <desc id="description">A pixel snake weaves through six workflows from the README, eating the letters and collecting an apple for each skill. Open the game to steer it.</desc>
   <defs>
     <pattern id="grid" x="13" y="63" width="26" height="26" patternUnits="userSpaceOnUse">
       <circle cx="13" cy="13" r="1.2" fill="#263953"/>
@@ -9,7 +9,7 @@
       <stop stop-color="#ff687d" stop-opacity=".24"/>
       <stop offset="1" stop-color="#ff687d" stop-opacity="0"/>
     </radialGradient>
-    <clipPath id="screen"><rect width="832" height="318" rx="14"/></clipPath>
+    <clipPath id="screen"><rect width="832" height="420" rx="14"/></clipPath>
     <g id="apple">
       <circle r="38" fill="url(#halo)"/>
       <path fill="#79e76b" d="M0-10v-6h4v-3h7v5H7v4z"/>
@@ -17,103 +17,214 @@
       <path fill="#ffb3a3" d="M-9-5h6v3h-3v4h-3z"/>
       <path fill="#cc325e" d="M7 3h6v3h-3v5H6v2H2v-2h-4V8h6V6h3z"/>
     </g>
-    <g id="bonus" fill="#ffe186">
-      <text text-anchor="middle" y="-22" font-size="20">+100</text>
-      <path d="M-30-5h3v8h-3zM-33-2h9v3h-9zM32-8h3v10h-3zM29-5h9v3h-9zM21 10h4v4h-4zM-26 12h4v4h-4z"/>
-    </g>
   </defs>
   <style>
     text { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace; font-weight: 600; }
-    .label { fill: #c2d3ef; font-size: 19px; text-anchor: middle; }
-    .complete, .points { opacity: 0; }
-    .choice { fill: #88f2c6; }
+    .cut text, .line { font-size: 19px; }
+    :root {
+      --y0: 94px;
+      --y1: 142px;
+      --y2: 190px;
+      --y3: 238px;
+      --y4: 286px;
+      --y5: 334px;
+    }
+    /* One shared roll keeps the text and head on the same randomized route. */
+    @supports (width: mod(7px, 2px)) {
+      :root {
+        --start: 0;
+        --shift: var(--start);
+        --order: 1;
+        --y0: calc(94px + 48px * mod(var(--shift) + 0 * var(--order), 6));
+        --y1: calc(94px + 48px * mod(var(--shift) + 1 * var(--order), 6));
+        --y2: calc(94px + 48px * mod(var(--shift) + 2 * var(--order), 6));
+        --y3: calc(94px + 48px * mod(var(--shift) + 3 * var(--order), 6));
+        --y4: calc(94px + 48px * mod(var(--shift) + 4 * var(--order), 6));
+        --y5: calc(94px + 48px * mod(var(--shift) + 5 * var(--order), 6));
+      }
+    }
+    @supports (animation-delay: random(--route, 0s, 5s, 1s)) {
+      :root { --start: random(--route, 0, 5, 1); --order: random(--direction, -1, 1, 2); }
+    }
+    @keyframes route {
+      0% { --shift: var(--start, 0); }
+      25% { --shift: calc(var(--start, 0) + 3); }
+      50% { --shift: calc(var(--start, 0) + 1); }
+      75% { --shift: calc(var(--start, 0) + 4); }
+    }
+    /* Each line has a short skill column and a longer excerpt from Featured Workflows. */
+    .r0 { transform: translateY(var(--y0)); }
+    .r1 { transform: translateY(var(--y1)); }
+    .r2 { transform: translateY(var(--y2)); }
+    .r3 { transform: translateY(var(--y3)); }
+    .r4 { transform: translateY(var(--y4)); }
+    .r5 { transform: translateY(var(--y5)); }
 
-    /* One cell every 200 ms. The snake crosses the right edge at 6.8 s. */
+    /* A turn takes 3% of a round. Horizontal passes erase only the cells the head crosses. */
     @keyframes crawl {
-      0%    { transform: translate(130px,102px); }
-      17.5% { transform: translate(312px,102px); }
-      27.5% { transform: translate(312px,206px); }
-      47.5% { transform: translate(520px,206px); }
-      57.5% { transform: translate(520px,102px); }
-      100%  { transform: translate(962px,102px); }
+      0% { transform: translate(26px,var(--y3)); }
+      3% { transform: translate(26px,var(--y2)); }
+      5.5% { transform: translate(218px,var(--y2)); }
+      8.5% { transform: translate(218px,var(--y0)); }
+      16.5% { transform: translate(806px,var(--y0)); }
+      19.5% { transform: translate(806px,var(--y4)); }
+      30% { transform: translate(26px,var(--y4)); }
+      33% { transform: translate(26px,var(--y1)); }
+      35.5% { transform: translate(218px,var(--y1)); }
+      38.5% { transform: translate(218px,var(--y5)); }
+      46.5% { transform: translate(806px,var(--y5)); }
+      49.5% { transform: translate(806px,var(--y3)); }
+      57.5% { transform: translate(218px,var(--y3)); }
+      60.5% { transform: translate(218px,var(--y0)); }
+      63% { transform: translate(26px,var(--y0)); }
+      66% { transform: translate(26px,var(--y5)); }
+      68.5% { transform: translate(218px,var(--y5)); }
+      71.5% { transform: translate(218px,var(--y2)); }
+      79.5% { transform: translate(806px,var(--y2)); }
+      82.5% { transform: translate(806px,var(--y1)); }
+      90.5% { transform: translate(218px,var(--y1)); }
+      93.5% { transform: translate(218px,var(--y3)); }
+      96% { transform: translate(26px,var(--y3)); }
+      100% { transform: translate(26px,var(--y3)); }
     }
     @keyframes face {
-      0%, 27.5%, 57.5%, 100% { transform: rotate(0deg); }
-      17.5% { transform: rotate(90deg); }
-      47.5% { transform: rotate(-90deg); }
-    }
-    @keyframes flick { 0%, 70%, 100% { opacity: 0; } 75%, 95% { opacity: 1; } }
-    @keyframes bite1 { 0% { opacity: 1; } 9%, 100% { opacity: 0; } }
-    @keyframes bite2 { 0% { opacity: 1; } 36.5%, 100% { opacity: 0; } }
-    @keyframes bite3 { 0% { opacity: 1; } 69%, 100% { opacity: 0; } }
-    @keyframes pop1 { 0%, 8.99% { opacity: 0; transform: translateY(0); } 9%, 14% { opacity: 1; } 19%, 100% { opacity: 0; transform: translateY(-18px); } }
-    @keyframes pop2 { 0%, 36.49% { opacity: 0; transform: translateY(0); } 36.5%, 41.5% { opacity: 1; } 46.5%, 100% { opacity: 0; transform: translateY(-18px); } }
-    @keyframes pop3 { 0%, 68.99% { opacity: 0; transform: translateY(0); } 69%, 74% { opacity: 1; } 79%, 100% { opacity: 0; transform: translateY(-18px); } }
-    @keyframes collect1 { 0% { fill: #879ab6; } 9%, 100% { fill: #88f2c6; } }
-    @keyframes collect2 { 0% { fill: #879ab6; } 36.5%, 100% { fill: #88f2c6; } }
-    @keyframes collect3 { 0% { fill: #879ab6; } 69%, 100% { fill: #88f2c6; } }
-    @keyframes finish {
-      0%, 73%, 99%, 100% { opacity: 0; }
-      77%, 96% { opacity: 1; }
+      0% { transform: rotate(atan2(calc(var(--y2) - var(--y3)), 0px)); }
+      3% { transform: rotate(0deg); }
+      5.5% { transform: rotate(atan2(calc(var(--y0) - var(--y2)), 0px)); }
+      8.5% { transform: rotate(0deg); }
+      16.5% { transform: rotate(atan2(calc(var(--y4) - var(--y0)), 0px)); }
+      19.5% { transform: rotate(180deg); }
+      30% { transform: rotate(atan2(calc(var(--y1) - var(--y4)), 0px)); }
+      33% { transform: rotate(0deg); }
+      35.5% { transform: rotate(atan2(calc(var(--y5) - var(--y1)), 0px)); }
+      38.5% { transform: rotate(0deg); }
+      46.5% { transform: rotate(atan2(calc(var(--y3) - var(--y5)), 0px)); }
+      49.5% { transform: rotate(180deg); }
+      57.5% { transform: rotate(atan2(calc(var(--y0) - var(--y3)), 0px)); }
+      60.5% { transform: rotate(180deg); }
+      63% { transform: rotate(atan2(calc(var(--y5) - var(--y0)), 0px)); }
+      66% { transform: rotate(0deg); }
+      68.5% { transform: rotate(atan2(calc(var(--y2) - var(--y5)), 0px)); }
+      71.5% { transform: rotate(0deg); }
+      79.5% { transform: rotate(atan2(calc(var(--y1) - var(--y2)), 0px)); }
+      82.5% { transform: rotate(180deg); }
+      90.5% { transform: rotate(atan2(calc(var(--y3) - var(--y1)), 0px)); }
+      93.5% { transform: rotate(180deg); }
     }
     @keyframes score {
-      0%    { transform: translateY(0); }
-      9%    { transform: translateY(-32px); }
-      36.5% { transform: translateY(-64px); }
-      69%, 100% { transform: translateY(-96px); }
+      0% { transform: translateY(0); }
+      3.47% { transform: translateY(-32px); }
+      29.52% { transform: translateY(-64px); }
+      33.47% { transform: translateY(-96px); }
+      62.53% { transform: translateY(-128px); }
+      66.47% { transform: translateY(-160px); }
+      95.53% { transform: translateY(-192px); }
     }
+    @keyframes east2-1 { 0%, 3% { clip-path: inset(-400px 0 -400px 26px) view-box; } 5.5%, 100% { clip-path: inset(-400px 0 -400px 218px) view-box; } }
+    @keyframes east0-2 { 0%, 8.5% { clip-path: inset(-400px 0 -400px 218px) view-box; } 16.5%, 100% { clip-path: inset(-400px 0 -400px 806px) view-box; } }
+    @keyframes west4-3 { 0%, 19.5% { clip-path: inset(-400px 26px -400px 0) view-box; } 30%, 100% { clip-path: inset(-400px 806px -400px 0) view-box; } }
+    @keyframes east1-4 { 0%, 33% { clip-path: inset(-400px 0 -400px 26px) view-box; } 35.5%, 100% { clip-path: inset(-400px 0 -400px 218px) view-box; } }
+    @keyframes east5-5 { 0%, 38.5% { clip-path: inset(-400px 0 -400px 218px) view-box; } 46.5%, 100% { clip-path: inset(-400px 0 -400px 806px) view-box; } }
+    @keyframes west3-6 { 0%, 49.5% { clip-path: inset(-400px 26px -400px 0) view-box; } 57.5%, 100% { clip-path: inset(-400px 614px -400px 0) view-box; } }
+    @keyframes west0-7 { 0%, 60.5% { clip-path: inset(-400px 614px -400px 0) view-box; } 63%, 100% { clip-path: inset(-400px 806px -400px 0) view-box; } }
+    @keyframes east5-8 { 0%, 66% { clip-path: inset(-400px 0 -400px 26px) view-box; } 68.5%, 100% { clip-path: inset(-400px 0 -400px 218px) view-box; } }
+    @keyframes east2-9 { 0%, 71.5% { clip-path: inset(-400px 0 -400px 218px) view-box; } 79.5%, 100% { clip-path: inset(-400px 0 -400px 806px) view-box; } }
+    @keyframes west1-10 { 0%, 82.5% { clip-path: inset(-400px 26px -400px 0) view-box; } 90.5%, 100% { clip-path: inset(-400px 614px -400px 0) view-box; } }
+    @keyframes west3-11 { 0%, 93.5% { clip-path: inset(-400px 614px -400px 0) view-box; } 96%, 100% { clip-path: inset(-400px 806px -400px 0) view-box; } }
+    @keyframes flick { 0%, 45%, 100% { opacity: 0; } 60%, 85% { opacity: 1; } }
+    @keyframes clear { 0%, 95%, 100% { opacity: 0; } 96%, 99% { opacity: 1; } }
+    .complete { opacity: 0; }
     @media (prefers-reduced-motion: no-preference) {
-      .piece { animation: crawl 8s linear infinite; }
-      .face { animation: face 8s step-end infinite; }
-      .tongue { animation: flick 1s infinite; }
-      .one { animation: bite1 8s step-end infinite; }
-      .two { animation: bite2 8s step-end infinite; }
-      .three { animation: bite3 8s step-end infinite; }
-      .first { animation: pop1 8s linear infinite; }
-      .second { animation: pop2 8s linear infinite; }
-      .third { animation: pop3 8s linear infinite; }
-      .a { animation: collect1 8s step-end infinite; }
-      .b { animation: collect2 8s step-end infinite; }
-      .c { animation: collect3 8s step-end infinite; }
-      .complete { animation: finish 8s ease-out infinite; }
-      .digits { animation: score 8s step-end infinite; }
+      :root { animation: route 96s step-end infinite; }
+      .piece, .face, .digits, .cut, .line, .complete { animation: 24s linear infinite; }
+      .piece { animation-name: crawl; animation-delay: calc(-24s - var(--lag)); }
+      .face { animation-name: face; animation-timing-function: step-end; }
+      .digits { animation-name: score; animation-timing-function: step-end; }
+      .tongue { animation: flick .55s infinite; }
+      .complete { animation-name: clear; }
+      .r2 .cut { animation-name: east2-1; }
+      .r0 .line { animation-name: east0-2; }
+      .r4 .cut, .r4 .line { animation-name: west4-3; }
+      .r1 .cut { animation-name: east1-4; }
+      .r5 .line { animation-name: east5-5; }
+      .r3 .line { animation-name: west3-6; }
+      .r0 .cut { animation-name: west0-7; }
+      .r5 .cut { animation-name: east5-8; }
+      .r2 .line { animation-name: east2-9; }
+      .r1 .line { animation-name: west1-10; }
+      .r3 .cut { animation-name: west3-11; }
     }
   </style>
   <g clip-path="url(#screen)">
-    <rect width="832" height="318" fill="#0b1322"/>
+    <rect width="832" height="420" fill="#0b1322"/>
     <rect width="832" height="50" fill="#192537"/>
     <circle cx="25" cy="25" r="6" fill="#ff6867"/>
     <circle cx="46" cy="25" r="6" fill="#ffbf4d"/>
     <circle cx="67" cy="25" r="6" fill="#61d595"/>
-    <text x="98" y="32" font-size="21" fill="#f1f6ff">major-ai-skills<tspan fill="#91a6c5"> / snake</tspan></text>
+    <text x="98" y="32" font-size="21" fill="#f1f6ff">README.md<tspan fill="#91a6c5"> / Featured Workflows</tspan></text>
     <text x="662" y="32" font-size="18" fill="#a9bad8" letter-spacing="2">SCORE</text>
     <svg x="749" y="9" width="68" height="32" overflow="hidden">
       <g class="digits" fill="#ffe186" font-size="24">
         <text y="24">000</text><text y="56">100</text><text y="88">200</text><text y="120">300</text>
+        <text y="152">400</text><text y="184">500</text><text y="216">600</text>
       </g>
     </svg>
-    <rect y="50" width="832" height="205" fill="url(#grid)"/>
-    <g transform="translate(234 102)">
-      <g class="one"><use xlink:href="#apple"/><text class="label" y="45">ffmpeg</text></g>
-      <g class="points first"><use xlink:href="#bonus"/></g>
+    <rect y="50" width="832" height="312" fill="url(#grid)"/>
+    <g class="r0">
+      <g class="cut">
+        <use xlink:href="#apple" x="62"/>
+        <text x="88" y="7" fill="#70edbb">ffmpeg</text>
+      </g>
+      <text class="line" x="242" y="7" fill="#e3ebfb">Make a browser-ready video</text>
     </g>
-    <g transform="translate(416 206)">
-      <g class="two"><use xlink:href="#apple"/><text class="label" y="-34">blender</text></g>
-      <g class="points second"><use xlink:href="#bonus"/></g>
+    <g class="r1">
+      <g class="cut">
+        <use xlink:href="#apple" x="62"/>
+        <text x="88" y="7" fill="#9abaff">duckdb</text>
+      </g>
+      <text class="line" x="242" y="7" fill="#e3ebfb">Turn CSV orders into a revenue report</text>
     </g>
-    <g transform="translate(650 102)">
-      <g class="three"><use xlink:href="#apple"/><text class="label" y="45">vllm</text></g>
-      <g class="points third"><use xlink:href="#bonus"/></g>
+    <g class="r2">
+      <g class="cut">
+        <use xlink:href="#apple" x="62"/>
+        <text x="88" y="7" fill="#ffbe70">playwright</text>
+      </g>
+      <text class="line" x="242" y="7" fill="#e3ebfb">Test a checkout journey without a live payment</text>
     </g>
-    <!-- Inline transforms form a static opening pose in reduced motion mode. -->
+    <g class="r3">
+      <g class="cut">
+        <use xlink:href="#apple" x="62"/>
+        <text x="88" y="7" fill="#bcadff">blender</text>
+      </g>
+      <text class="line" x="242" y="7" fill="#e3ebfb">Render a repeatable product scene</text>
+    </g>
+    <g class="r4">
+      <g class="cut">
+        <use xlink:href="#apple" x="62"/>
+        <text x="88" y="7" fill="#8edffa">figma</text>
+      </g>
+      <text class="line" x="242" y="7" fill="#e3ebfb">Export selected frames with a small plugin</text>
+    </g>
+    <g class="r5">
+      <g class="cut">
+        <use xlink:href="#apple" x="62"/>
+        <text x="88" y="7" fill="#ff9eaa">solidworks</text>
+      </g>
+      <text class="line" x="242" y="7" fill="#e3ebfb">Audit a part before batch export</text>
+    </g>
+    <g class="complete">
+      <text x="416" y="217" fill="#88f2c6" text-anchor="middle" style="font-size:26px">6 workflows cleared!</text>
+    </g>
+    <path d="M0 362H832" stroke="#2d405a"/>
+    <text font-size="20" x="24" y="397" fill="#e1ebff"><tspan fill="#73e6b7">$</tspan> npx major-ai-skills <tspan fill="#91b9ff">--list</tspan></text>
     <g id="snake">
-      <rect class="piece" style="animation-delay:-6.8s" transform="translate(27 102)" x="-7" y="-7" width="14" height="14" rx="5" fill="#2374a6"/>
-      <rect class="piece" style="animation-delay:-7s" transform="translate(53 102)" x="-8" y="-8" width="16" height="16" rx="5" fill="#268eca"/>
-      <rect class="piece" style="animation-delay:-7.2s" transform="translate(79 102)" x="-9" y="-9" width="18" height="18" rx="5" fill="#22adc7"/>
-      <rect class="piece" style="animation-delay:-7.4s" transform="translate(105 102)" x="-10" y="-10" width="20" height="20" rx="6" fill="#27c9b9"/>
-      <rect class="piece" style="animation-delay:-7.6s" transform="translate(131 102)" x="-11" y="-11" width="22" height="22" rx="6" fill="#40dfac"/>
-      <rect class="piece" style="animation-delay:-7.8s" transform="translate(157 102)" x="-11" y="-11" width="22" height="22" rx="6" fill="#60f1a0"/>
-      <g class="piece" transform="translate(183 102)">
+      <rect class="piece" style="--lag:-0.390s" transform="translate(617 390)" x="-7" y="-7" width="14" height="14" rx="5" fill="#2374a6"/>
+      <rect class="piece" style="--lag:-0.325s" transform="translate(643 390)" x="-8" y="-8" width="16" height="16" rx="5" fill="#268eca"/>
+      <rect class="piece" style="--lag:-0.260s" transform="translate(669 390)" x="-9" y="-9" width="18" height="18" rx="5" fill="#22adc7"/>
+      <rect class="piece" style="--lag:-0.195s" transform="translate(695 390)" x="-10" y="-10" width="20" height="20" rx="6" fill="#27c9b9"/>
+      <rect class="piece" style="--lag:-0.130s" transform="translate(721 390)" x="-11" y="-11" width="22" height="22" rx="6" fill="#40dfac"/>
+      <rect class="piece" style="--lag:-0.065s" transform="translate(747 390)" x="-11" y="-11" width="22" height="22" rx="6" fill="#60f1a0"/>
+      <g class="piece" style="--lag:0.000s" transform="translate(773 390)">
         <g class="face">
           <path class="tongue" d="M11 0h8l5-4m-5 4 5 4" fill="none" stroke="#ff7f90" stroke-width="2.5"/>
           <rect x="-12" y="-13" width="29" height="26" rx="9" fill="#a8ff89"/>
@@ -122,13 +233,6 @@
         </g>
       </g>
     </g>
-    <use xlink:href="#snake" x="-832"/>
-    <g class="complete">
-      <path d="M286 154l8 8 16-18" stroke="#88f2c6" stroke-width="5" fill="none"/>
-      <text x="326" y="161" font-size="23" fill="#e2edff">3 skills selected</text>
-    </g>
-    <path d="M0 255H832" stroke="#2d405a"/>
-    <text x="23" y="294" fill="#dce7fb" font-size="20" textLength="780" lengthAdjust="spacingAndGlyphs"><tspan fill="#73e6b7">$</tspan> npx major-ai-skills <tspan fill="#91b9ff">--claude --skills</tspan> <tspan class="choice a">ffmpeg</tspan>,<tspan class="choice b">blender</tspan>,<tspan class="choice c">vllm</tspan> <tspan fill="#91b9ff">--dry-run</tspan></text>
   </g>
-  <rect x=".75" y=".75" width="830.5" height="316.5" rx="13.5" fill="none" stroke="#324159" stroke-width="1.5"/>
+  <rect x=".75" y=".75" width="830.5" height="418.5" rx="13.5" fill="none" stroke="#324159" stroke-width="1.5"/>
 </svg>

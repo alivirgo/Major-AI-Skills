@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#070d17">
+  <title>README Snake · Major AI Skills</title>
+  <style>
+    * { box-sizing: border-box; }
+    [hidden] { display: none; }
+    body {
+      margin: 0; min-height: 100svh; background: #070d17; color: #e4eeff;
+      display: grid; place-items: center; font: 16px system-ui, sans-serif;
+    }
+    main { width: min(940px, 96vw); padding: 18px 0; }
+    header, .bar, footer, nav, button, h1 { display: flex; align-items: center; gap: 10px; }
+    header, footer { justify-content: space-between; padding: 0 4px; }
+    h1 { margin: 0; font-size: clamp(18px, 4vw, 26px); letter-spacing: -.04em; }
+    a { color: #9bb8df; font-size: 14px; text-decoration: none; }
+    a:hover { color: white; text-decoration: underline; }
+    section {
+      margin: 18px 0; border: 1px solid #30415c; border-radius: 15px;
+      background: #0b1322; box-shadow: 0 18px 60px #02050c70; overflow: hidden;
+    }
+    .bar, #page { font: 600 15px Consolas, 'Liberation Mono', monospace; }
+    .bar { padding: 16px 20px; background: #192537; }
+    .lights { background: #ff6867; width: 11px; height: 11px; margin-right: 46px;
+      border-radius: 50%; box-shadow: 18px 0 #ffbf4d, 36px 0 #61d595; }
+    .score { margin-left: auto; color: #a9bad8; letter-spacing: .1em; font-size: 13px; }
+    #count { font-size: 21px; color: #ffe186; }
+    canvas {
+      display: block; width: 100%; height: clamp(330px, 62svh, 530px); cursor: crosshair; touch-action: manipulation;
+      background: radial-gradient(#24364f 1px, transparent 1px) center / 24px 24px;
+    }
+    section p { margin: 0; border-top: 1px solid #22334c; padding: 13px 18px; font-size: 14px; color: #b5c7e4; }
+    button {
+      min-height: 42px; min-width: 42px; justify-content: center;
+      border: 1px solid #334663; background: #122035; color: #ddedff; border-radius: 9px;
+      font: 600 14px system-ui, sans-serif; padding: 0 14px; cursor: pointer;
+    }
+    button:hover { background: #20334f; }
+    button:focus-visible, a:focus-visible { outline: 2px solid #66e2bc; outline-offset: 3px; }
+    #toggle { background: #70edb4; color: #092921; border: 0; min-width: 94px; }
+    #toggle:hover { background: #9af5c7; }
+    #page { color: #b5c7e4; }
+    button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
+    @media (max-width: 550px) {
+      main { padding: 12px 0; }
+      .bar { padding: 12px; font-size: 14px; }
+      .wide { display: none; }
+      section { margin: 12px 0; }
+      section p { padding: 12px; font-size: 13px; }
+      #toggle { min-width: 69px; }
+      #page { font-size: 13px; white-space: nowrap; }
+      button { padding: 0 8px; }
+      footer, nav { gap: 5px; }
+    }
+  </style>
+  <script defer src="assets/readme-snake.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1><svg aria-hidden="true" width="42" height="24" viewBox="0 0 42 24">
+        <rect y="13" width="8" height="8" rx="2" fill="#2ca7c6"/>
+        <rect x="10" y="12" width="10" height="10" rx="2" fill="#38dbac"/>
+        <rect x="10" width="10" height="10" rx="2" fill="#60f1a0"/>
+        <rect x="22" width="16" height="12" rx="4" fill="#a8ff89"/>
+        <path d="M31 2h3v3h-3zm0 5h3v3h-3z" fill="#102335"/>
+      </svg>README Snake</h1>
+      <a href="https://github.com/alivirgo/Major-AI-Skills#readme">Read on GitHub ↗</a>
+    </header>
+    <section aria-label="Game">
+      <div class="bar">
+        <span class="lights"></span><span><span class="wide">major-ai-skills / </span>README.md</span>
+        <span class="score">SCORE</span><span id="count">0000</span>
+      </div>
+      <canvas aria-label="Snake eating letters from Major AI Skills" aria-describedby="hint"></canvas>
+      <p id="hint" role="status">Loading README.md…</p>
+    </section>
+    <footer hidden>
+      <nav aria-label="Game controls">
+        <button id="toggle">Pause</button>
+        <button id="restore" aria-label="Restore text">Restore<span class="wide">text</span></button>
+      </nav>
+      <nav aria-label="README pages">
+        <button id="prev" aria-label="Previous page"><svg viewBox="0 0 16 16"><path d="m10 2-6 6 6 6"/></svg></button>
+        <span id="page"></span>
+        <button id="next" aria-label="Next page"><svg viewBox="0 0 16 16"><path d="m6 2 6 6-6 6"/></svg></button>
+      </nav>
+    </footer>
+  </main>
+</body>
+</html>
