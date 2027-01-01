@@ -1,6 +1,6 @@
 {
   "name": "major-ai-skills",
-  "version": "2.7.0",
+  "version": "2.7.1",
   "description": "412 installable AI agent skills for Claude Code, Cursor, Codex, Gemini CLI, and Antigravity, with workflows for CAD automation, video production, cloud operations, and model serving.",
   "license": "MIT",
   "author": {

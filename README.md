@@ -59,7 +59,7 @@ Major AI Skills is an open-source library of **412 `SKILL.md` playbooks** for Cl
 
 <div align="center">
 
-[![A pixel snake eats the featured workflows one letter at a time](https://cdn.jsdelivr.net/gh/alivirgo/Major-AI-Skills@master/assets/snake-text.svg)](https://alivirgo.github.io/Major-AI-Skills/snake.html)
+[![A pixel snake eats the featured workflows one letter at a time](https://cdn.jsdelivr.net/gh/alivirgo/Major-AI-Skills@67a4f11/assets/snake-text.svg)](https://alivirgo.github.io/Major-AI-Skills/snake.html)
 
 [Play README Snake](https://alivirgo.github.io/Major-AI-Skills/snake.html) · Tap a word or use the arrow keys to steer.
 
@@ -192,7 +192,7 @@ A flat `SKILL.md` skill library with stable IDs, an index, and a host-aware inst
 The npm installer requires Node.js 18 or newer. Preview where Codex will find the Playwright and PostgreSQL skills with this command.
 
 ```bash
-npx --yes major-ai-skills@2.7.0 --codex --skills playwright,postgresql --dry-run
+npx --yes major-ai-skills@2.7.1 --codex --skills playwright,postgresql --dry-run
 ```
 
 For a different agent, use its host flag. Remove `--dry-run` to install the selected skills. The package supplies the agent instructions. Install the applications you plan to use separately.

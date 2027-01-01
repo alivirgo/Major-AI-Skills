@@ -1,5 +1,10 @@
 ﻿# Changelog
 
+## 2.7.1
+
+- Fixed the broken README animation on GitHub and npm. The snake eats the featured workflow titles as it moves across the terminal.
+- [Play README Snake](https://alivirgo.github.io/Major-AI-Skills/snake.html) with the arrow keys or tap a word to steer. All 412 skills and the installer are unchanged from 2.7.0.
+
 ## 2.7.0
 
 - Updated 40 of the 412 skills, including existing GPT and Gemini variants and bundled plugin copies.
